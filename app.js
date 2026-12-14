@@ -6,6 +6,7 @@
   var KEY_SESSION = "aiOfficeSession";
   var KEY_MODE = "aiOfficeMode";
   var KEY_TURNS = "aiOfficeTurns";
+  var KEY_TAB = "aiOfficeTab";
   var POLL_OFFICE_MS = 25000;
   var POLL_ROOM_MS = 28000;
   var LABEL = { pickle: "피클 AI", muse: "메타 뮤즈" };
@@ -215,7 +216,8 @@
     $("#who").hidden = false;
     $("#who-email").textContent = state.session.email || "";
     autoResize();
-    setTab(state.tab === "room" ? "room" : "office");
+    var savedTab = sessionStorage.getItem(KEY_TAB);
+    setTab(savedTab === "room" ? "room" : "office");
     refresh();
   }
 
@@ -232,6 +234,7 @@
   /* ---------- 탭 ---------- */
   function setTab(tab) {
     state.tab = tab;
+    try { sessionStorage.setItem(KEY_TAB, tab); } catch (err) { /* 무시 */ }
     $$(".tab").forEach(function (btn) {
       var active = btn.getAttribute("data-tab") === tab;
       btn.classList.toggle("is-active", active);
