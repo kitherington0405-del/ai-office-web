@@ -8,5 +8,5 @@
  */
 window.AI_OFFICE_CONFIG = {
   GOOGLE_CLIENT_ID: "814829767348-bt8ebsku143l54o3k6i3nm67gkomnf29.apps.googleusercontent.com",
-  RELAY_BASE_URL: "",
+  RELAY_BASE_URL: "https://ai-office-relay-bvmo.onrender.com",
 };
