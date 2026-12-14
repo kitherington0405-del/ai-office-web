@@ -7,6 +7,6 @@
  * 여기에 API 키·공용 키·세션 키 같은 비밀값은 넣지 마세요. 이 파일은 GitHub Pages에 공개됩니다.
  */
 window.AI_OFFICE_CONFIG = {
-  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_ID: "814829767348-bt8ebsku143l54o3k6i3nm67gkomnf29.apps.googleusercontent.com",
   RELAY_BASE_URL: "",
 };
