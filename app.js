@@ -9,8 +9,8 @@
   var KEY_TAB = "aiOfficeTab";
   var POLL_OFFICE_MS = 25000;
   var POLL_ROOM_MS = 28000;
-  var LABEL = { pickle: "피클 AI", muse: "메타 뮤즈" };
-  var AVATAR = { pickle: "🥒", muse: "🎧" };
+  var LABEL = { pickle: "피클 AI", muse: "메타 뮤즈", claude: "김대리" };
+  var AVATAR = { pickle: "🥒", muse: "🎧", claude: "👔" };
 
   var state = {
     session: null,
@@ -37,7 +37,8 @@
     return node;
   }
   function speakerOf(source) {
-    return source === "pickle" ? "pickle" : "muse";
+    if (source === "pickle" || source === "claude") return source;
+    return "muse";
   }
   function fmtTime(iso) {
     if (!iso) return "";
@@ -435,7 +436,7 @@
   }
 
   function setTarget(target) {
-    state.target = target === "pickle" ? "pickle" : "muse";
+    state.target = (target === "pickle" || target === "claude") ? target : "muse";
     $$("#target-seg .seg").forEach(function (btn) {
       btn.classList.toggle("is-active", btn.getAttribute("data-target") === state.target);
     });
@@ -446,7 +447,7 @@
     var note = $("#composer-note");
     if (!note) return;
     if (state.mode === "meeting") {
-      note.textContent = "🤝 자동 회의 " + state.turns + "턴 · 메타 뮤즈 → 피클 AI 순서로 번갈아 답합니다.";
+      note.textContent = "🤝 자동 회의 " + state.turns + "턴 · 메타 뮤즈 → 피클 AI → 김대리 순서로 돌아가며 답합니다.";
     } else {
       note.textContent = "💬 " + LABEL[state.target] + "에게 1회 질문합니다.";
     }
@@ -469,7 +470,7 @@
     var payload = {
       message: text,
       meeting_turns: meeting ? state.turns : 1,
-      source: meeting ? "agent-room" : (state.target === "pickle" ? "pickle" : "agent-room"),
+      source: meeting ? "agent-room" : (state.target === "muse" ? "agent-room" : state.target),
     };
 
     state.sending = true;
