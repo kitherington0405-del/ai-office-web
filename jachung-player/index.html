@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>📺 라이프해커, 자청 · 스토리·공부 자동 연속 재생기</title>
+<meta name="description" content="유튜브 채널 라이프해커, 자청(@jachung__) 공개 영상을 스토리·공부 순서대로 손 안 대고 연속 재생하는 재생기" />
+<style>
+  :root {
+    --bg: #0f141a;
+    --panel: #18202a;
+    --panel-2: #222c38;
+    --text: #f3f5f8;
+    --muted: #93a3b5;
+    --accent: #34d399;
+    --accent-2: #10b981;
+    --border: #2b3644;
+    --danger: #f87171;
+    --ok: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+  header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  header h1 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.2px; word-break: keep-all; }
+  header .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; word-break: keep-all; }
+  .progress-pill {
+    font-size: 13px; font-weight: 700; color: var(--accent);
+    background: rgba(52, 211, 153, 0.12); border: 1px solid rgba(52, 211, 153, 0.35);
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  }
+
+  /* ── 상단 트랙(탭) 전환 ── */
+  .trackbar { max-width: 1280px; margin: 12px auto 0; padding: 0 16px; }
+  .tr-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .tr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tr-label {
+    font-size: 11.5px; font-weight: 800; color: #06231a;
+    background: var(--accent); border-radius: 6px; padding: 3px 8px; white-space: nowrap;
+  }
+  .tr-btns { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+  .tr-btn {
+    display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 6px;
+    padding: 7px 12px; min-height: 40px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    font-size: 13px; font-weight: 800; cursor: pointer; text-align: left; line-height: 1.3;
+  }
+  .tr-btn span { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .tr-btn:hover { border-color: var(--accent); }
+  .tr-btn.active { border-color: var(--accent); background: rgba(52, 211, 153, 0.16); color: var(--accent); }
+  .tr-btn.active span { color: #a7f3d0; }
+  .tr-note { font-size: 11.5px; color: var(--muted); word-break: keep-all; }
+  .tr-note b { color: #a7f3d0; font-weight: 700; }
+
+  .layout {
+    max-width: 1280px; margin: 0 auto; padding: 12px 16px 0;
+    display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(310px, 1fr); gap: 14px;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; padding: 10px 10px 0; }
+    header { padding: 12px 14px; }
+    header h1 { font-size: 16.5px; }
+    .trackbar { padding: 0 10px; }
+    .tr-box { padding: 10px 12px; }
+  }
+  .player-card, .list-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; min-width: 0;
+  }
+  .video-wrap { position: relative; width: 100%; padding-top: 56.25%; background: #000; }
+  #player { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .now-playing { padding: 12px 16px 10px; border-bottom: 1px solid var(--border); }
+  .now-badge {
+    display: inline-block; background: rgba(52, 211, 153, 0.16); color: var(--accent);
+    font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-bottom: 6px;
+  }
+  .now-series { font-size: 12px; color: var(--muted); margin-left: 6px; }
+  .now-title { margin: 0; font-size: 18px; font-weight: 800; word-break: keep-all; }
+  .now-why { margin-top: 6px; font-size: 13.5px; color: #a7f3d0; word-break: keep-all; }
+  .now-meta { margin-top: 5px; font-size: 12px; color: var(--muted); word-break: keep-all; }
+
+  .controls { padding: 10px 16px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    font-family: inherit; font-size: 14px; font-weight: 700;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 10px 14px; border-radius: 10px; cursor: pointer; min-height: 44px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #052e1f; }
+  button.primary:hover { background: var(--accent); border-color: var(--accent); }
+  button.active { background: rgba(52, 211, 153, 0.18); border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .status-bar { padding: 0 16px 14px; font-size: 13px; color: var(--muted); word-break: keep-all; }
+  .status-bar.err { color: var(--danger); }
+  .status-bar.ok { color: var(--ok); }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab {
+    flex: 1; min-width: 0; border: none; border-radius: 0; background: transparent; color: var(--muted);
+    padding: 11px 6px; font-size: 13px; font-weight: 800; line-height: 1.25;
+    border-bottom: 2px solid transparent; min-height: 48px; word-break: keep-all;
+  }
+  .tab .tab-no {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 50%; font-size: 11px;
+    background: var(--panel-2); color: var(--muted); margin-right: 2px;
+  }
+  .tab .tab-cnt { font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(52, 211, 153, 0.08); }
+  .tab.active .tab-no { background: var(--accent); color: #06231a; }
+  .series-head { padding: 10px 14px 8px; border-bottom: 1px solid var(--border); }
+  .series-head .sh-title { font-size: 13px; font-weight: 800; color: var(--text); word-break: keep-all; }
+  .series-head .sh-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; word-break: keep-all; }
+
+  .playlist { max-height: 560px; overflow-y: auto; padding: 8px; }
+  .item {
+    display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+    border-radius: 10px; cursor: pointer; border: 1px solid transparent; margin-bottom: 4px;
+  }
+  .item:hover { background: var(--panel-2); }
+  .item.current { background: rgba(52, 211, 153, 0.14); border-color: var(--accent); }
+  .item .num { min-width: 24px; font-size: 13px; font-weight: 800; color: var(--muted); padding-top: 2px; }
+  .item.current .num { color: var(--accent); }
+  .item .info { flex: 1; min-width: 0; }
+  .item .ibadge { font-size: 11px; color: var(--accent); font-weight: 800; margin-bottom: 2px; }
+  .item .ititle { font-size: 14px; font-weight: 700; color: var(--text); word-break: keep-all; }
+  .item .iwhy { margin-top: 3px; font-size: 12px; color: #cbd5e1; word-break: keep-all; }
+  .item .imeta { margin-top: 4px; font-size: 11px; color: var(--muted); word-break: keep-all; }
+  .add-box { border-top: 1px solid var(--border); padding: 10px 12px; display: flex; gap: 8px; }
+  .add-box input {
+    flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;
+  }
+  .note { max-width: 1280px; margin: 6px auto 26px; padding: 0 16px; color: var(--muted); font-size: 12px; word-break: keep-all; }
+  footer.src { max-width: 1280px; margin: 0 auto 28px; padding: 0 16px; color: #64748b; font-size: 11.5px; word-break: keep-all; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📺 라이프해커, 자청 · 스토리·공부 자동 연속 재생기</h1>
+    <div class="sub">유튜브 채널 <b>라이프해커,자청</b>(@jachung__ · 구독자 482,000) 공개 영상만 엄선 · 총 28편 · 약 6시간 59분 · 한 편이 끝나면 자동으로 다음 편</div>
+  </div>
+  <div class="progress-pill" id="progressText">1 / 14</div>
+</header>
+
+<section class="trackbar" aria-label="재생 트랙(탭) 선택">
+  <div class="tr-box">
+    <div class="tr-row">
+      <span class="tr-label">재생 트랙</span>
+      <div class="tr-btns">
+        <button class="tr-btn active" data-tab="0" id="trBtn0">① 초기~현재 성장 스토리 <span>14편 · 3시간 8분</span></button>
+        <button class="tr-btn" data-tab="1" id="trBtn1">② 책·마케팅·글쓰기 핵심 <span>14편 · 3시간 50분</span></button>
+      </div>
+    </div>
+    <div class="tr-note" id="trackNote"></div>
+  </div>
+</section>
+
+<main class="layout">
+  <section class="player-card">
+    <div class="video-wrap">
+      <div id="player"></div>
+    </div>
+    <div class="now-playing">
+      <span class="now-badge" id="nowBadge">준비 중</span><span class="now-series" id="nowSeries"></span>
+      <h2 class="now-title" id="nowTitle">재생 버튼을 누르면 순서대로 연속 재생됩니다</h2>
+      <div class="now-why" id="nowWhy"></div>
+      <div class="now-meta" id="nowMeta"></div>
+    </div>
+    <div class="controls">
+      <button class="primary" id="btnPlay">▶ 재생</button>
+      <button id="btnPrev">⏮ 이전 장</button>
+      <button id="btnNext">다음 장 ⏭</button>
+      <button id="btnAuto" class="active">자동 연속 재생: 켜짐</button>
+      <button id="btnYtLink">유튜브에서 열기</button>
+    </div>
+    <div class="status-bar" id="statusBar">안내: 재생 버튼을 한 번 눌러 주시면, 한 편이 끝날 때마다 다음 편으로 자동 이동합니다.</div>
+  </section>
+
+  <aside class="list-card">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="0" id="tab0"><span class="tab-no">1</span> <span class="tab-name">초기~현재 성장 스토리</span> <span class="tab-cnt">14편</span></button>
+      <button class="tab" data-tab="1" id="tab1"><span class="tab-no">2</span> <span class="tab-name">책·마케팅·글쓰기 핵심</span> <span class="tab-cnt">14편</span></button>
+    </div>
+    <div class="series-head">
+      <div class="sh-title" id="shTitle"></div>
+      <div class="sh-sub" id="shSub"></div>
+    </div>
+    <div class="playlist" id="playlist"></div>
+    <div class="add-box">
+      <input type="text" id="addInput" placeholder="추가할 유튜브 주소나 영상 ID 붙여넣기" />
+      <button id="btnAdd">추가</button>
+    </div>
+  </aside>
+</main>
+
+<div class="note">
+  보안 안내: 유튜브 정책상 컴퓨터 내 파일(file://)이나 일부 미리보기 화면에서는 외부 재생이 막힐 수 있습니다. 이 경우 정식 https:// 주소로 열거나 각 항목의 [유튜브에서 열기] 버튼으로 바로 재생하실 수 있습니다.
+</div>
+<footer class="src">이 재생기는 유튜브 채널 '라이프해커,자청'(@jachung__, UCONUFWDbb9Y338NVLGQid3Q)의 공개·임베드 가능 영상만 담았습니다. 모든 영상의 소유권은 원작자에게 있습니다.</footer>
+
+<script>
+const TABS = [{"key": "story", "num": "①", "name": "초기~현재 성장 스토리", "tagline": "2019년 첫 영상부터 2026년 AI 최신 영상까지 — 흙수저 오타쿠가 사업가·베스트셀러 작가가 되어 다시 AI 시대로 달려가는 시간순 서사", "note": "탭 1은 시간순 서사입니다 — 2019년 첫 영상에서 시작해 2026년 12월 최신 영상까지.", "count": 14, "total_sec": 11312, "runtime": "3시간 8분", "items": [{"id": "7qBpW5hHLho", "badge": "1장 · 2019 첫 영상", "title": "자청의 첫 영상 · 한 달 만에 월 5천만 원 버는 사업을 만든 방법", "why": "2019년 4월, '자수성가 청년 자청'이라는 이름으로 처음 인사를 건넨 채널의 첫 장 — 다음 장부터 이 사람이 어떤 바닥에서 출발했는지 이어진다.", "orig": "창업가의 돈버는 방법, 한 달만에 월 5천만원씩 버는 사업 만든 방법", "channel": "라이프해커,자청", "published": "2019-04-29", "dur": "10:19", "sec": 619, "views": 372565, "embeddable": true, "privacy": "public"}, {"id": "FxwugbRTWL0", "badge": "2장 · 흙수저의 출발선", "title": "막장 흙수저 인생에서 최상위 부자가 되는 방법 (타이탄의 도구)", "why": "첫 영상 다음 날 올린 글 — '평범한 사람이 0.1% 천재를 이기는 법'을 팀 페리스 《타이탄의 도구들》로 풀어낸다. 이어서 그가 실제로 인생을 뒤집은 책 이야기로.", "orig": "막장 흙수저 인생에서 최상위 부자가 되는 방법 (타이탄의 도구)", "channel": "라이프해커,자청", "published": "2019-04-30", "dur": "7:54", "sec": 474, "views": 228295, "embeddable": true, "privacy": "public"}, {"id": "fgdSQqDa7sE", "badge": "3장 · 인생을 바꾼 5권", "title": "오타쿠 흙수저의 인생을 역전시켜준 5권의 책", "why": "외모도 공부도 꼴찌이던 그를 바꾼 다섯 권 《정리하는 뇌》 《지능의 사생활》 《욕망의 진화》 《뇌, 욕망의 비밀을 풀다》 《클루지》 — 다음 장은 이 책들이 실제 삶에서 터뜨린 터닝포인트.", "orig": "오타쿠 흙수저의 인생을 역전시켜준 5권의 책", "channel": "라이프해커,자청", "published": "2019-06-12", "dur": "9:39", "sec": 579, "views": 1012266, "embeddable": true, "privacy": "public"}, {"id": "qPgvZrJwVHs", "badge": "4장 · 사업 3개", "title": "월 4,000만 원 버는 사업 3개 만들고 왔습니다 (라이징유튜브·유튜디오·전자책)", "why": "초보 유튜버의 불편함(편집자 구하기·구독자 늘리기)을 해결하려고 만든 세 사업 — 다음 장은 이 사업들 뒤에 있던 그의 인생 터닝포인트.", "orig": "월 4000만원 버는 사업 3개 만들고 왔습니다(라이징유튜브, 유튜디오, 전자책)", "channel": "라이프해커,자청", "published": "2019-09-05", "dur": "13:15", "sec": 795, "views": 475685, "embeddable": true, "privacy": "public"}, {"id": "dCFc34nMsN4", "badge": "5장 · 터닝포인트", "title": "흙수저 찐따 오타쿠가 직원 40명 사업가가 된 이야기", "why": "어떤 터닝포인트가 있었고 그 뒤 어떻게 행복하게 살아왔는지 — 다음 장은 이 이야기를 세상에 퍼지게 만든 유튜브 알고리즘의 비밀.", "orig": "흙수저 찐따 오타쿠가 직원 40명 사업가가 된 이야기", "channel": "라이프해커,자청", "published": "2019-09-13", "dur": "12:27", "sec": 747, "views": 167765, "embeddable": true, "privacy": "public"}, {"id": "rUKY_Qk_ezQ", "badge": "6장 · 10만 구독자", "title": "유튜브 알고리즘 · 20개 영상으로 10만 구독자를 만든 사람이 알려드립니다", "why": "구독자 10만을 달성한 시점에 직접 공개한 유튜브 알고리즘·구독자 늘리는 법 — 다음 장은 2019년을 닫으며 그가 던진 '은퇴' 선언.", "orig": "유튜브 알고리즘, 20개 영상으로 10만 구독자 만든 사람이 알려드립니다.", "channel": "라이프해커,자청", "published": "2019-11-06", "dur": "12:27", "sec": 747, "views": 232629, "embeddable": true, "privacy": "public"}, {"id": "AUCKb5b5UNs", "badge": "7장 · 2019 은퇴", "title": "자청 은퇴 마지막편 · 세상 최적화 이론(귤장사 이야기)", "why": "'돈을 번다는 것'의 개념을 바꿔놓는 귤장사 이야기와 함께 2019년 마지막 인사를 건넨다 — 2년 반 뒤 그는 《역행자》의 저자로 돌아온다.", "orig": "자청 은퇴 마지막편, 세상 최적화 이론(귤장사 이야기)", "channel": "라이프해커,자청", "published": "2019-12-27", "dur": "15:03", "sec": 903, "views": 614673, "embeddable": true, "privacy": "public"}, {"id": "9BELPEQ0SKw", "badge": "8장 · 2022 컴백", "title": "컴백 첫 영상 · 직장인이 3년 만에 월급 33배 높인 3가지 방법 (정승호 인터뷰)", "why": "2019년 은퇴 뒤 2년 반 만의 첫 업로드 — 33살에 퇴사해 2년 만에 경제적 자유를 이룬 정승호 님 인터뷰로 새 시즌의 문을 연다. 다음 장은 그 시즌의 대표 인터뷰.", "orig": "직장인이 3년만에 월급 33배 높인 3가지 방법", "channel": "라이프해커,자청", "published": "2022-06-17", "dur": "11:18", "sec": 678, "views": 81004, "embeddable": true, "privacy": "public"}, {"id": "915pYnbCoLY", "badge": "9장 · 200억 건물주", "title": "어린 200억 건물주 · 초 구체적인 자수성가 방정식 (아울 인테리어 박치은 대표)", "why": "인테리어 회사를 이끄는 200억 건물주 박치은 대표의 처음부터 끝까지를 담은 31분 인터뷰 — 다음 장은 그가 직접 쓴 책 《역행자》를 저자 본인이 요약한 편.", "orig": "어린 200억 건물주, 초 구체적인 자수성가 방정식", "channel": "라이프해커,자청", "published": "2022-07-08", "dur": "30:56", "sec": 1856, "views": 501210, "embeddable": true, "privacy": "public"}, {"id": "ld5Y0xxXwTE", "badge": "10장 · 역행자 작가", "title": "평생 잘난 척 가능 · 《역행자》 저자 본인이 직접 요약", "why": "2022년 소설을 제외하고 가장 많이 팔린 책 《역행자》 — 저자 본인이 0단계 '무의식 균열'부터 7단계까지 직접 압축한다. 다음 장은 이 이론이 사업과 마케팅에서 어떻게 쓰이는지.", "orig": "평생 잘난척 가능. 최초 역행자 저자의 9분 요약", "channel": "라이프해커,자청", "published": "2023-05-23", "dur": "16:55", "sec": 1015, "views": 262743, "embeddable": true, "privacy": "public"}, {"id": "jOpX9G89sXU", "badge": "11장 · 9단계 상승나선", "title": "자청의 모든 걸 8분에 담은 영상 · 9단계 상승나선이론", "why": "일은 '남의 불편함을 덜어 주는 행위' — 불편 인식→아이디어→개발→마케팅→실무→본질 강화→효율화→리스크→확장, 성장은 이 9계단을 더 높이 돌며 감아 올라가는 나선이라고 말한다. 다음 장은 4년 만에 돌아온 신간.", "orig": "자청의 모든걸 8분안에 담은 영상 (9단계 상승나선이론)", "channel": "라이프해커,자청", "published": "2024-08-26", "dur": "8:07", "sec": 487, "views": 34158, "embeddable": true, "privacy": "public"}, {"id": "h6Ww8AWE-AI", "badge": "12장 · 완벽한 원시인", "title": "4년 만에 1위로 돌아왔습니다 · 신간 《완벽한 원시인》", "why": "4년 만에 교보문고 전체 1위 작가로 돌아온 날의 진심 — 왜 이 책을 썼고 인생에서 진짜 원하는 건 무엇인지 대본 없이 털어놓는다. 다음 장은 그가 실제로 뛰는 하루.", "orig": "지금까지 말하지 못 한 비밀. 4년만에 1위로 돌아왔습니다(완벽한 원시인)", "channel": "라이프해커,자청", "published": "2026-03-19", "dur": "14:19", "sec": 859, "views": 74447, "embeddable": true, "privacy": "public"}, {"id": "wyCKsLCcqDU", "badge": "13장 · 지금의 하루", "title": "자청의 눈물나는 하루 · 처음 공개합니다", "why": "이상한마케팅의 소상공인 강연 현장을 밀착 취재한 하루 — 밥 먹을 시간도 없이 강연하고, 직원들 몰래 체력 보충하는 진짜 일상. 마지막 장은 이 사람이 AI 시대에 내린 선택.", "orig": "자청의 눈물나는 하루. 처음 공개합니다.", "channel": "라이프해커,자청", "published": "2026-11-11", "dur": "11:26", "sec": 686, "views": 83806, "embeddable": true, "privacy": "public"}, {"id": "qud2NuxeJ6s", "badge": "14장 · 2026 AI 최전선", "title": "AI 최종진화 직전 · 은퇴하려던 제가 크리스마스 약속을 다 취소한 이유", "why": "특이점·재귀적 자기개선·AGI를 앞두고, 은퇴하려던 그가 크리스마스 약속을 다 취소하고 1월 내내 출근하기로 한 이유 — 지금의 다음 장으로 이 스토리를 마무리한다.", "orig": "Ai 최종진화 직전. 영원히 돌아오지 않는 30일이 시작됐습니다.", "channel": "라이프해커,자청", "published": "2026-12-23", "dur": "14:27", "sec": 867, "views": 552650, "embeddable": true, "privacy": "public"}]}, {"key": "study", "num": "②", "name": "책·마케팅·글쓰기 핵심", "tagline": "인생책·독서법 → 뇌과학·클루지 → 사업·설득·마케팅 → 글쓰기 공식 순서로 밟는 공부 트랙", "note": "탭 2는 공부 순서입니다 — 독서법 → 뇌·심리 → 사업 → 설득·마케팅 → 글쓰기.", "count": 14, "total_sec": 13833, "runtime": "3시간 50분", "items": [{"id": "XcE6OFFHBzE", "badge": "1장 · 독서법 기초", "title": "자청의 미친 독서법", "why": "22살까지 책 한 권 제대로 안 읽던 사람이 독서로 인생을 뒤집기까지 — 독해력 수준에 맞춰 책을 고르는 법부터.", "orig": "자청의 미친 독서법", "channel": "라이프해커,자청", "published": "2019-06-21", "dur": "9:38", "sec": 578, "views": 296402, "embeddable": true, "privacy": "public"}, {"id": "WYqzcA_F3rY", "badge": "2장 · 7단계 독서법", "title": "막장 인생이 18년간 실험한 초효율 7단계 독서법", "why": "순이익 20억의 뿌리가 된 독서 — 과거 독서법 → 독서 후 바뀐 삶 → 위기와 독서 → 자청의 7가지 독서법까지 18년 실험을 한 번에.", "orig": "막장 인생이 18년간 실험한.. 초효율 7단계 독서법(자청)", "channel": "라이프해커,자청", "published": "2025-05-11", "dur": "31:38", "sec": 1898, "views": 37071, "embeddable": true, "privacy": "public"}, {"id": "v_ESC-96BKs", "badge": "3장 · 클루지", "title": "클루지 · 나만 알았다면 더 부자가 됐을 텐데", "why": "진화가 남긴 '심리적 오류' 클루지 — 인생이 망하거나 잘못된 결정을 하는 이유는 대부분 이 클루지 때문이라고 그는 확신한다.", "orig": "클루지, 나만 알았다면 더 부자가 됐을텐데....", "channel": "라이프해커,자청", "published": "2019-07-22", "dur": "15:40", "sec": 940, "views": 641218, "embeddable": true, "privacy": "public"}, {"id": "FmWq6mIUu00", "badge": "4장 · 지능의 사생활", "title": "나만 알았다면 좋았을 사기급 심리학 기술 · 지능의 사생활", "why": "사람을 구별하고 판별하는 '지능'의 작동 원리 — 이 능력을 이해하면 세상이 편해지고 돈 버는 일과도 이어진다고 말한다.", "orig": "나만 알았다면 좋았을 사기급 심리학 기술, 지능의 사생활", "channel": "라이프해커,자청", "published": "2019-07-25", "dur": "14:30", "sec": 870, "views": 718266, "embeddable": true, "privacy": "public"}, {"id": "DFbVV-rQxak", "badge": "5장 · 뇌, 욕망의 비밀을 풀다", "title": "모든 사람의 마음이 보이니 인생이 쉽더군요 · 《뇌, 욕망의 비밀을 풀다》", "why": "인간의 욕망이 뇌에서 어떻게 만들어지는지 알면 상대의 마음이 읽힌다 — 그가 '인생을 바꿨다'고 말하는 책의 핵심.", "orig": "모든 사람의 마음이 보이니 인생 쉽더군요. 뇌욕망의 비밀을 풀다", "channel": "라이프해커,자청", "published": "2019-10-02", "dur": "12:53", "sec": 773, "views": 448620, "embeddable": true, "privacy": "public"}, {"id": "NUPMWURu1Q4", "badge": "6장 · 정리하는뇌", "title": "두뇌를 300% 효율적으로 쓰는 법 (정리하는뇌)", "why": "머릿속을 정리하는 뇌의 원리 — 《정리하는 뇌》로 두뇌를 효율적으로 쓰는 법. 다음은 '몰입'으로 이어지는 뇌 이야기.", "orig": "두뇌를 300% 효율적으로 쓰는 법(정리하는뇌)", "channel": "라이프해커,자청", "published": "2022-10-26", "dur": "18:27", "sec": 1107, "views": 288091, "embeddable": true, "privacy": "public"}, {"id": "jVYnE4h670w", "badge": "7장 · 몰입 (황농문)", "title": "2가지만 미친 듯이 하세요 · 뇌가 완전히 변합니다 (서울대 황농문 교수)", "why": "《몰입》 황농문 교수의 '50시간 몰입의 법칙' — 하루 두 가지를 미친 듯이 반복하면 뇌가 변한다는 이야기. 다음은 스마트폰·도파민으로 망가진 뇌의 회복법.", "orig": "2가지만 미친듯이 하세요. 뇌가 완전히 변합니다(서울대 황농문 교수)", "channel": "라이프해커,자청", "published": "2023-04-20", "dur": "17:49", "sec": 1069, "views": 1353782, "embeddable": true, "privacy": "public"}, {"id": "Q0UVDZXecU8", "badge": "8장 · 도파민 회복", "title": "도파민에 박살난 MZ의 뇌 · 유일한 회복방법 (몰입 황농문 교수)", "why": "스마트폰·SNS로 도파민 시스템이 고장 난 뇌 — 한 달 디톡스로 회복된다는 이야기와 매일 30분 몰입이 뇌를 바꾸는 원리. 다음은 돈·사업 이야기로.", "orig": "도파민에 박살난 MZ의 뇌, 유일한 회복방법(몰입 황농문 교수)", "channel": "라이프해커,자청", "published": "2023-10-19", "dur": "19:23", "sec": 1163, "views": 2018219, "embeddable": true, "privacy": "public"}, {"id": "5dGV7PbL6sc", "badge": "9장 · 레버리지", "title": "1,300억 인생역전을 만들어준 단 한 권의 책 (레버리지 · 현승원)", "why": "직원 1,000명이 넘는 사업가가 《레버리지》에서 얻은 핵심 — '나도 할 수 있고 그도 할 수 있는 일은 다 맡겨라'. 다음은 사장의 기본기.", "orig": "1300억 인생역전을 만들어준 단 한권의 책(레버리지 현승원)", "channel": "라이프해커,자청", "published": "2022-12-01", "dur": "17:03", "sec": 1023, "views": 548476, "embeddable": true, "privacy": "public"}, {"id": "323u63sIV4M", "badge": "10장 · 사장학개론", "title": "6가지 행동만 죽어라 지키세요, 부는 따라옵니다 (김승호 《사장학개론》)", "why": "《돈의 속성》 김승호 회장의 《사장학개론》 — 실패했을 때 '걷기'와 '바른 먹거리' 같은 6가지 최소한의 원칙에서 출발해 부를 부르는 행동까지.", "orig": "6가지 행동만 죽어라 지키세요. 부는 따라옵니다 (김승호 사장학개론)", "channel": "라이프해커,자청", "published": "2023-04-26", "dur": "16:19", "sec": 979, "views": 468495, "embeddable": true, "privacy": "public"}, {"id": "nXXOLXN1-gI", "badge": "11장 · 설득의 심리학", "title": "집에 무조건 있잖아요? 이해한 사람은 1%뿐인 《설득의 심리학》", "why": "《설득의 심리학》의 6가지 버튼 — 그가 《역행자》를 종합 1위로 만든 '버튼 게임'을 풀어낸다. 다음은 그가 직접 만든 마케팅 이론.", "orig": "집에 무조건 있잖아요? 이해한 사람은 1%밖에 없지만 (설득의 심리학)", "channel": "라이프해커,자청", "published": "2023-04-29", "dur": "16:12", "sec": 972, "views": 80005, "embeddable": true, "privacy": "public"}, {"id": "BTDJy2IsyVw", "badge": "12장 · 본능분석·반박제거", "title": "장담합니다, 평생 볼 유튜브 영상 중에 이게 최고일 겁니다 (본능분석·반박제거 이론)", "why": "그가 직접 '핵심 이론'이라 부르는 본능분석과 반박제거 — 상대의 본능을 분석하고 반박을 미리 지우는 법. 연애·인간관계·마케팅·《역행자》까지 전부 같은 원리다.", "orig": "장담합니다. 평생 볼 유튜브 영상 중에 이게 최고일 겁니다.", "channel": "라이프해커,자청", "published": "2023-12-22", "dur": "23:45", "sec": 1425, "views": 615515, "embeddable": true, "privacy": "public"}, {"id": "0NTFpJ4Z_MM", "badge": "13장 · 마케팅설계자", "title": "30억 이상 번 사람들이 집착하는 책 (마케팅설계자)", "why": "상품도 괜찮고 열심히 하는데 안 팔리는 이유 — 선택지가 많으면 원시인의 뇌는 '위험 신호'라며 도망간다는 것부터, 가치 사다리·퍼널·드림 고객·양극화의 법칙까지.", "orig": "30억 이상 번 사람들이 집착하는 책(마케팅설계자)", "channel": "라이프해커,자청", "published": "2026-04-24", "dur": "15:53", "sec": 953, "views": 27626, "embeddable": true, "privacy": "public"}, {"id": "LmMk0xxkiJg", "badge": "14장 · 글쓰기 (쓰레드)", "title": "쓰레드 조회수 10배 높이는 4가지 공식", "why": "마지막 한 편은 글쓰기 — ① 잘된 글 따라 하기 ② 120자 이내 ③ 사진·영상 5개 이상 ④ 본문에 궁금증을 남겨 댓글 클릭 유도. 직원들이 쓴 뒤 조회수가 바로 10배 됐다는 4가지 공식.", "orig": "쓰레드 조회수 10배 높이는 4가지 공식", "channel": "라이프해커,자청", "published": "2025-07-11", "dur": "1:23", "sec": 83, "views": 104111, "embeddable": true, "privacy": "public"}]}];
+const SAVE_KEY = "jachung_player_state_v1";
+
+let activeTab = 0;
+let idxByTab = [0, 0];
+let customVideos = [[], []];
+let autoPlayNext = true;
+let currentIdx = 0;
+let player = null;
+let ready = false;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (typeof s.tab === "number" && s.tab >= 0 && s.tab < TABS.length) activeTab = s.tab;
+    if (typeof s.auto === "boolean") autoPlayNext = s.auto;
+    if (Array.isArray(s.idxByTab)) idxByTab = TABS.map((_, i) => (typeof s.idxByTab[i] === "number" ? s.idxByTab[i] : 0));
+    if (Array.isArray(s.custom)) customVideos = TABS.map((_, i) => (Array.isArray(s.custom[i]) ? s.custom[i] : []));
+    if (typeof s.idx === "number" && s.idx >= 0) idxByTab[activeTab] = s.idx;
+  } catch (e) {}
+  currentIdx = idxByTab[activeTab] || 0;
+}
+
+function saveState() {
+  try {
+    idxByTab[activeTab] = currentIdx;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      tab: activeTab, idx: currentIdx, idxByTab, auto: autoPlayNext, custom: customVideos
+    }));
+  } catch (e) {}
+}
+
+function getList(tabIdx) {
+  const t = typeof tabIdx === "number" ? tabIdx : activeTab;
+  return [...TABS[t].items, ...(customVideos[t] || [])];
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById("statusBar");
+  el.textContent = msg;
+  el.className = "status-bar" + (cls ? " " + cls : "");
+}
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function fmtViews(n) {
+  n = Number(n || 0);
+  if (n >= 100000000) return (n / 100000000).toFixed(1).replace(/\.0$/, "") + "억";
+  if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, "") + "만";
+  return n.toLocaleString("ko-KR");
+}
+
+function renderTabs() {
+  document.querySelectorAll(".tab").forEach((b, i) => {
+    b.className = "tab" + (i === activeTab ? " active" : "");
+  });
+  document.querySelectorAll(".tr-btn").forEach((b) => {
+    const i = Number(b.dataset.tab);
+    b.className = "tr-btn" + (i === activeTab ? " active" : "");
+  });
+  const t = TABS[activeTab];
+  document.getElementById("shTitle").textContent = `${t.num} ${t.name} · ${t.count}편 · 약 ${t.runtime}`;
+  document.getElementById("shSub").textContent = t.tagline;
+  document.getElementById("trackNote").innerHTML = `<b>${escapeHtml(t.num)} ${escapeHtml(t.name)}</b> · ${escapeHtml(t.note)} 각 편마다 한 줄 설명을 함께 넣었습니다.`;
+}
+
+function renderList() {
+  const list = getList();
+  const box = document.getElementById("playlist");
+  box.innerHTML = "";
+  list.forEach((v, i) => {
+    const row = document.createElement("div");
+    row.className = "item" + (i === currentIdx ? " current" : "");
+    row.title = v.orig ? "원제: " + v.orig : "";
+    row.innerHTML = `
+      <div class="num">${i + 1}</div>
+      <div class="info">
+        <div class="ibadge">${escapeHtml(v.badge || "영상")} · ${escapeHtml(v.dur || "")}</div>
+        <div class="ititle">${escapeHtml(v.title)}</div>
+        ${v.why ? `<div class="iwhy">${escapeHtml(v.why)}</div>` : ""}
+        <div class="imeta">${escapeHtml(v.channel || "")}${v.published ? " · " + escapeHtml(v.published) + " 게시" : ""}${v.views ? " · 조회 " + fmtViews(v.views) + "회" : ""}</div>
+      </div>`;
+    row.onclick = () => playAt(i);
+    box.appendChild(row);
+    if (i === currentIdx) {
+      setTimeout(() => row.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+    }
+  });
+  const t = TABS[activeTab];
+  document.getElementById("progressText").textContent = `${activeTab + 1}/${TABS.length} 트랙 · ${Math.min(currentIdx + 1, list.length)} / ${list.length}장`;
+  document.getElementById("btnAuto").className = autoPlayNext ? "active" : "";
+  document.getElementById("btnAuto").textContent = "자동 연속 재생: " + (autoPlayNext ? "켜짐" : "꺼짐");
+  renderTabs();
+}
+
+function updateNow(v) {
+  if (!v) return;
+  document.getElementById("nowBadge").textContent = v.badge || "재생 중";
+  document.getElementById("nowSeries").textContent = `${TABS[activeTab].num} ${TABS[activeTab].name} · ${currentIdx + 1}번째`;
+  document.getElementById("nowTitle").textContent = v.title;
+  document.getElementById("nowWhy").textContent = v.why || "";
+  document.getElementById("nowMeta").textContent = `${v.channel || ""}${v.published ? " · " + v.published + " 게시" : ""} · 길이 ${v.dur || "-"}${v.views ? " · 조회 " + fmtViews(v.views) + "회" : ""}`;
+}
+
+function playAt(idx) {
+  const list = getList();
+  if (!list.length) return;
+  if (idx < 0) idx = 0;
+  if (idx >= list.length) { setStatus("마지막 장까지 모두 보셨습니다."); return; }
+  currentIdx = idx;
+  idxByTab[activeTab] = idx;
+  const v = list[currentIdx];
+  updateNow(v);
+  renderList();
+  saveState();
+  if (ready && player && player.loadVideoById) {
+    player.loadVideoById(v.id);
+    setStatus(`재생 중 (${activeTab + 1}/${TABS.length} 트랙 · ${currentIdx + 1}/${list.length}): 끝나면 다음 편으로 자동 이동합니다.`, "ok");
+  }
+}
+
+function switchTab(t, startIdx) {
+  if (t < 0 || t >= TABS.length) return;
+  activeTab = t;
+  const list = getList();
+  let idx = typeof startIdx === "number" ? startIdx : (idxByTab[t] || 0);
+  if (idx >= list.length) idx = 0;
+  currentIdx = idx;
+  const v = list[currentIdx];
+  if (v) updateNow(v);
+  renderList();
+  saveState();
+  if (ready && player && player.cueVideoById && v) {
+    try { player.cueVideoById(v.id); } catch (e) {}
+    setStatus(`${TABS[t].num} ${TABS[t].name} — ${currentIdx + 1}번째 장이 준비되었습니다. 재생 버튼을 누르면 이 트랙 끝까지 자동으로 이어집니다.`, "ok");
+  }
+}
+
+function extractVideoId(input) {
+  const s = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+loadState();
+if (activeTab >= TABS.length) activeTab = 0;
+if (currentIdx >= getList().length) currentIdx = 0;
+renderList();
+updateNow(getList()[currentIdx]);
+
+const tag = document.createElement("script");
+tag.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(tag);
+
+window.onYouTubeIframeAPIReady = function() {
+  const v = getList()[currentIdx];
+  player = new YT.Player("player", {
+    videoId: v ? v.id : "",
+    playerVars: { autoplay: 0, playsinline: 1, rel: 0, modestbranding: 1 },
+    events: {
+      onReady: () => {
+        ready = true;
+        setStatus("준비 완료. 첫 영상만 재생을 누르면 이 트랙 끝까지 자동으로 이어집니다.", "ok");
+      },
+      onStateChange: (e) => {
+        const st = e.data;
+        if (st === YT.PlayerState.PLAYING) document.getElementById("btnPlay").textContent = "⏸ 일시정지";
+        if (st === YT.PlayerState.PAUSED) document.getElementById("btnPlay").textContent = "▶ 재생";
+        if (st === YT.PlayerState.ENDED && autoPlayNext) {
+          const list = getList();
+          if (currentIdx + 1 < list.length) {
+            playAt(currentIdx + 1);
+          } else {
+            setStatus(`${TABS[activeTab].num} ${TABS[activeTab].name} 트랙의 마지막 장까지 모두 보셨습니다.`);
+          }
+        }
+      },
+      onError: () => {
+        if (autoPlayNext) {
+          setStatus("이 영상은 외부 재생이 막혀 있어 2초 뒤 다음 편으로 자동 이동합니다.", "err");
+          setTimeout(() => playAt(currentIdx + 1), 2000);
+        } else {
+          setStatus("이 영상은 외부 재생이 막혀 있습니다. [유튜브에서 열기] 버튼을 눌러 주세요.", "err");
+        }
+      }
+    }
+  });
+};
+
+document.getElementById("btnPlay").onclick = () => {
+  if (!ready || !player) return;
+  try {
+    const st = player.getPlayerState();
+    if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) {
+      player.pauseVideo();
+      setStatus("일시정지했습니다. 다시 재생을 누르면 이어집니다.");
+    } else {
+      player.playVideo();
+      setStatus(`재생 중 (${activeTab + 1}/${TABS.length} 트랙 · ${currentIdx + 1}/${getList().length}): 끝나면 다음 편으로 자동 이동합니다.`, "ok");
+    }
+  } catch (e) {}
+};
+document.getElementById("btnPrev").onclick = () => playAt(currentIdx - 1);
+document.getElementById("btnNext").onclick = () => playAt(currentIdx + 1);
+document.getElementById("btnAuto").onclick = () => { autoPlayNext = !autoPlayNext; renderList(); saveState(); };
+document.getElementById("btnYtLink").onclick = () => {
+  const v = getList()[currentIdx];
+  if (v) window.open("https://www.youtube.com/watch?v=" + v.id, "_blank");
+};
+document.querySelectorAll(".tab").forEach((b) => {
+  b.onclick = () => switchTab(Number(b.dataset.tab));
+});
+document.querySelectorAll(".tr-btn").forEach((b) => {
+  b.onclick = () => switchTab(Number(b.dataset.tab));
+});
+document.getElementById("btnAdd").onclick = () => {
+  const inp = document.getElementById("addInput");
+  const vid = extractVideoId(inp.value);
+  if (!vid) { setStatus("유튜브 영상 주소나 11자리 영상 ID를 입력해 주세요.", "err"); return; }
+  if (getList().some((x) => x.id === vid)) { setStatus("이미 목록에 있는 영상입니다.", "err"); return; }
+  customVideos[activeTab].push({ id: vid, title: "직접 추가한 영상 (" + vid + ")", channel: "YouTube", dur: "-", badge: "사용자 추가", why: "직접 이어 붙인 영상" });
+  inp.value = "";
+  saveState();
+  renderList();
+  setStatus("목록 맨 아래에 추가했습니다. 순서대로 자동 재생됩니다.", "ok");
+};
+</script>
+</body>
+</html>
