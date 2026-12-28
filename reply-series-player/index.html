@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>📺 응답하라 시리즈 · 연대별 스토리 자동 연속 재생기</title>
+<style>
+  :root {
+    --bg: #10141b;
+    --panel: #1a2029;
+    --panel-2: #232b37;
+    --text: #f3f5f8;
+    --muted: #9aa6b6;
+    --accent: #f5b942;
+    --accent-2: #e09a1a;
+    --border: #2d3644;
+    --danger: #f87171;
+    --ok: #4ade80;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  header h1 { margin: 0; font-size: 19px; font-weight: 800; letter-spacing: -0.2px; }
+  header .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .progress-pill {
+    font-size: 13px; font-weight: 700; color: var(--accent);
+    background: rgba(245, 185, 66, 0.12); border: 1px solid rgba(245, 185, 66, 0.35);
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  }
+
+  /* ── 상단 연대기 타임라인 ── */
+  .timeline {
+    max-width: 1280px; margin: 12px auto 0; padding: 0 16px;
+  }
+  .tl-box {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .tl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .tl-label {
+    font-size: 11.5px; font-weight: 800; color: var(--bg);
+    background: var(--accent); border-radius: 6px; padding: 3px 8px; white-space: nowrap;
+  }
+  .tl-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .tl-step {
+    display: inline-flex; align-items: baseline; gap: 6px;
+    padding: 5px 11px; min-height: 0; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    font-size: 13px; cursor: pointer;
+  }
+  .tl-step b { font-size: 15px; color: var(--accent); }
+  .tl-step span { font-size: 11.5px; color: var(--muted); }
+  .tl-step.active { border-color: var(--accent); background: rgba(245, 185, 66, 0.16); }
+  .tl-step.active span { color: #f6e3b4; }
+  .tl-arrow { color: var(--muted); font-size: 13px; }
+  .tl-air { font-size: 12.5px; color: #cfd6e0; }
+  .tl-air b { color: var(--text); }
+  .tl-note { font-size: 11.5px; color: var(--muted); }
+  .tl-note b { color: #f6e3b4; font-weight: 700; }
+
+  .layout {
+    max-width: 1280px; margin: 0 auto; padding: 12px 16px 0;
+    display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(310px, 1fr); gap: 14px;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; padding: 10px 10px 0; }
+    header { padding: 12px 14px; }
+    header h1 { font-size: 17px; }
+    .timeline { padding: 0 10px; }
+  }
+  .player-card, .list-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden;
+  }
+  .video-wrap { position: relative; width: 100%; padding-top: 56.25%; background: #000; }
+  #player { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .now-playing { padding: 12px 16px 10px; border-bottom: 1px solid var(--border); }
+  .now-badge {
+    display: inline-block; background: rgba(245, 185, 66, 0.16); color: var(--accent);
+    font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-bottom: 6px;
+  }
+  .now-badge + .now-series { font-size: 12px; color: var(--muted); margin-left: 6px; }
+  .now-title { margin: 0; font-size: 18px; font-weight: 800; word-break: keep-all; }
+  .now-why { margin-top: 6px; font-size: 13.5px; color: #f6e3b4; word-break: keep-all; }
+  .now-meta { margin-top: 5px; font-size: 12px; color: var(--muted); }
+
+  .controls { padding: 10px 16px 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    font-family: inherit; font-size: 14px; font-weight: 700;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 10px 14px; border-radius: 10px; cursor: pointer; min-height: 44px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #1a1200; }
+  button.primary:hover { background: var(--accent); border-color: var(--accent); }
+  button.active { background: rgba(245, 185, 66, 0.18); border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .status-bar { padding: 0 16px 14px; font-size: 13px; color: var(--muted); }
+  .status-bar.err { color: var(--danger); }
+  .status-bar.ok { color: var(--ok); }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab {
+    flex: 1; border: none; border-radius: 0; background: transparent; color: var(--muted);
+    padding: 12px 6px; font-size: 13.5px; font-weight: 800;
+    border-bottom: 2px solid transparent; min-height: 48px;
+  }
+  .tab .tab-no {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 50%; font-size: 11px;
+    background: var(--panel-2); color: var(--muted); margin-right: 2px;
+  }
+  .tab .tab-cnt { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(245, 185, 66, 0.08); }
+  .tab.active .tab-no { background: var(--accent); color: #1a1200; }
+  .series-head { padding: 10px 14px 8px; border-bottom: 1px solid var(--border); }
+  .series-head .sh-title { font-size: 13px; font-weight: 800; color: var(--text); }
+  .series-head .sh-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  .playlist { max-height: 560px; overflow-y: auto; padding: 8px; }
+  .item {
+    display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px;
+    border-radius: 10px; cursor: pointer; border: 1px solid transparent; margin-bottom: 4px;
+  }
+  .item:hover { background: var(--panel-2); }
+  .item.current { background: rgba(245, 185, 66, 0.14); border-color: var(--accent); }
+  .item .num { min-width: 24px; font-size: 13px; font-weight: 800; color: var(--muted); padding-top: 2px; }
+  .item.current .num { color: var(--accent); }
+  .item .info { flex: 1; min-width: 0; }
+  .item .ibadge { font-size: 11px; color: var(--accent); font-weight: 800; margin-bottom: 2px; }
+  .item .ititle { font-size: 14px; font-weight: 700; color: var(--text); word-break: keep-all; }
+  .item .iwhy { margin-top: 3px; font-size: 12px; color: #cbd5e1; word-break: keep-all; }
+  .item .imeta { margin-top: 4px; font-size: 11px; color: var(--muted); }
+  .add-box { border-top: 1px solid var(--border); padding: 10px 12px; display: flex; gap: 8px; }
+  .add-box input {
+    flex: 1; min-width: 0; padding: 10px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px;
+  }
+  .note { max-width: 1280px; margin: 6px auto 26px; padding: 0 16px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>📺 응답하라 시리즈 · 연대별 스토리 자동 연속 재생기</h1>
+    <div class="sub">극중 시대 순서(1988 → 1994 → 1997)로 3부작을 이어 봅니다 · 총 32장 · 약 3시간 43분</div>
+  </div>
+  <div class="progress-pill" id="progressText">1 / 1</div>
+</header>
+
+<section class="timeline" aria-label="응답하라 시리즈 연대기">
+  <div class="tl-box">
+    <div class="tl-row">
+      <span class="tl-label">극중 시대 · 재생 순서</span>
+      <div class="tl-steps"><button class="tl-step active" data-tab="0"><b>1988</b><span>쌍문동 골목</span></button><span class="tl-arrow">→</span><button class="tl-step" data-tab="1"><b>1994</b><span>신촌 하숙집</span></button><span class="tl-arrow">→</span><button class="tl-step" data-tab="2"><b>1997</b><span>부산 고교 시절</span></button></div>
+    </div>
+    <div class="tl-row">
+      <span class="tl-label">실제 방영 연도</span>
+      <div class="tl-steps"><span class="tl-air"><b>2015~2016</b> 응답하라 1988 (20부작)</span><span class="tl-arrow">·</span><span class="tl-air"><b>2013</b> 응답하라 1994 (21부작)</span><span class="tl-arrow">·</span><span class="tl-air"><b>2012</b> 응답하라 1997 (16부작)</span></div>
+    </div>
+    <div class="tl-note">※ 실제 제작·방영은 <b>2012(1997) → 2013(1994) → 2015~2016(1988)</b> 순이지만, 이 재생기는 <b>극중 시대 1988 → 1994 → 1997</b> 순서로 이어 봅니다.</div>
+  </div>
+</section>
+
+<main class="layout">
+  <section class="player-card">
+    <div class="video-wrap">
+      <div id="player"></div>
+    </div>
+    <div class="now-playing">
+      <span class="now-badge" id="nowBadge">준비 중</span><span class="now-series" id="nowSeries"></span>
+      <h2 class="now-title" id="nowTitle">재생 버튼을 누르면 이야기 순서대로 연속 재생됩니다</h2>
+      <div class="now-why" id="nowWhy"></div>
+      <div class="now-meta" id="nowMeta"></div>
+    </div>
+    <div class="controls">
+      <button class="primary" id="btnPlay">▶ 재생</button>
+      <button id="btnPrev">⏮ 이전 장</button>
+      <button id="btnNext">다음 장 ⏭</button>
+      <button id="btnAuto" class="active">자동 연속 재생: 켜짐</button>
+      <button id="btnAutoSeries" class="active">시리즈 자동 넘김: 켜짐</button>
+      <button id="btnYtLink">유튜브에서 열기</button>
+    </div>
+    <div class="status-bar" id="statusBar">안내: 아래 첫 화면의 재생 버튼만 한 번 눌러 주시면, 한 편이 끝날 때마다 다음 장으로 자동 이동합니다.</div>
+  </section>
+
+  <aside class="list-card">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="0" id="tab0"><span class="tab-no">1</span> 1988 <span class="tab-cnt">12장</span></button>
+      <button class="tab" data-tab="1" id="tab1"><span class="tab-no">2</span> 1994 <span class="tab-cnt">10장</span></button>
+      <button class="tab" data-tab="2" id="tab2"><span class="tab-no">3</span> 1997 <span class="tab-cnt">10장</span></button>
+    </div>
+    <div class="series-head">
+      <div class="sh-title" id="shTitle"></div>
+      <div class="sh-sub" id="shSub"></div>
+    </div>
+    <div class="playlist" id="playlist"></div>
+    <div class="add-box">
+      <input type="text" id="addInput" placeholder="추가할 유튜브 주소나 ID 붙여넣기" />
+      <button id="btnAdd">추가</button>
+    </div>
+  </aside>
+</main>
+
+<div class="note">
+  보안 안내: 유튜브 정책상 컴퓨터 내 파일(file://)이나 일부 미리보기 화면에서는 외부 재생이 막힐 수 있습니다. 이 경우 정식 https:// 주소로 열거나 각 항목의 [유튜브에서 열기] 버튼으로 바로 재생하실 수 있습니다.
+</div>
+
+<script>
+const SERIES = [{"key": "1988", "tab": "탭 1 · 응답하라 1988", "title": "응답하라 1988", "era": "1988", "air": "2015~2016", "episodes": 20, "tagline": "쌍문동 골목 다섯 가족 · 첫사랑 · 가족의 눈물", "count": 12, "total_sec": 3414, "items": [{"id": "jNOeSePsM4k", "title": "1장 · 서막 — 1988 쌍문동, 그 골목의 첫 장면", "badge": "시대 감성", "why": "서울올림픽이 열린 1988년, 쌍문동 한 골목 다섯 가족의 왁자지껄한 이야기가 시작되는 첫 장면입니다.", "orig": "EP1-1 레전드의 시작 그리운 응팔 시절 아련한 첫 등장 [#응답하라1988]", "channel": "tvN DRAMA", "published": "2015-11-06", "dur": "1:55", "sec": 115, "views": 3701516, "embeddable": true, "privacy": "public"}, {"id": "2-eLityiAVs", "title": "2장 · 골목 정 — 끝없는 반찬 배달 릴레이", "badge": "골목 · 웃음", "why": "한 골목에 모여 사는 정을 보여주는 반찬 배달 삼국지 — 이웃 엄마들의 손맛과 쌍문동 사람들의 정이 한 번에 느껴집니다.", "orig": "EP1-2 끝이 없는 쌍문동 반찬배달의 늪🍚 최대 수혜자는 택이네?! [#응답하라1988]", "channel": "tvN DRAMA", "published": "2015-11-06", "dur": "3:07", "sec": 187, "views": 5587087, "embeddable": true, "privacy": "public"}, {"id": "POcdvhYQ2cw", "title": "3장 · 밥상 — 손 큰 엄마의 '동일이네' 먹방", "badge": "가족 · 웃음", "why": "1988년 식탁 풍경 그대로 — 손 큰 이일화 엄마가 차린 밥상 앞에서 벌어지는 쌍문동 대표 먹방 코미디입니다.", "orig": "[#응답하라레전드] 손 큰 일화 엄마가 만든 저 세상 클라스의 동일이네 먹방 | #응답하라1988 | #Diggle", "channel": "tvN D STUDIO", "published": "2019-04-06", "dur": "3:53", "sec": 233, "views": 17140241, "embeddable": true, "privacy": "public"}, {"id": "ziFiM5LuhIQ", "title": "4장 · 우정 — 쌍문동 5인방의 찐친 모먼트", "badge": "우정", "why": "덕선·정환·선우·동룡·택, 한 골목에서 자란 다섯 친구가 함께 웃고 떠드는 순간들을 모았습니다.", "orig": "[#BestofReply] (ENG/SPA/IND) The 5 Friends of Ssangmun-dong Moments..♥ | #Reply1988 | #Diggle", "channel": "tvN D ENT", "published": "2019-09-13", "dur": "6:08", "sec": 368, "views": 7818421, "embeddable": true, "privacy": "public"}, {"id": "Ncj4VMMph6s", "title": "5장 · 둘째 딸 — 생일은 언니 것, 덕선의 서러움", "badge": "가족 · 눈물", "why": "1988년에도 흔했던 '둘째 딸'의 서러움 — 생일상을 앞에 두고 덕선이 처음으로 울컥하는 가족 이야기의 첫 눈물 버튼입니다.", "orig": "[#응답하라레전드] 덕선이 둘째 딸 서러움 폭발하는 현실공감 모먼트 | #응답하라1988 | #Diggle", "channel": "tvN D STUDIO", "published": "2019-03-08", "dur": "5:21", "sec": 321, "views": 4888234, "embeddable": true, "privacy": "public"}, {"id": "GLEPqCXx-ZA", "title": "6장 · 골목 평상 — '엄마는 매일 보고 싶어요'", "badge": "가족 · 명장면", "why": "할머니 장례를 치른 아빠 성동일이 골목 평상에서 택이에게 속마음을 털어놓는 장면 — '엄마는 매일 보고 싶다'는 한마디가 뭉클합니다.", "orig": "(ENG/SPA/IND) Sung Dong Il \"I Can't See Mother Anymore\" Tries to Smile But Ends Up in Tears..#Diggle", "channel": "tvN D ENT", "published": "2019-07-18", "dur": "6:22", "sec": 382, "views": 7695376, "embeddable": true, "privacy": "public"}, {"id": "s0DV4TgO-4M", "title": "7장 · 아재개그 — '아이고~ 김사장~'", "badge": "웃음 · 시대", "why": "눈물 뒤엔 웃음 — 80년대식 아재개그를 고집하는 김사장과 그걸 받아주는 쌍문동 사람들의 유행어 코미디로 분위기를 바꿉니다.", "orig": "[#응답하라레전드]  아재개그 안 받아줘서 삐진 김성균 풀어주기 아이고~김사장~| #응답하라1988 | #Diggle", "channel": "tvN D STUDIO", "published": "2019-03-30", "dur": "3:06", "sec": 186, "views": 3349573, "embeddable": true, "privacy": "public"}, {"id": "Sw3hrJUVX98", "title": "8장 · 첫사랑 — 정환의 늦어버린 고백", "badge": "첫사랑 · 눈물", "why": "덕선을 향한 정환의 짝사랑이 끝내 닿지 못한 채 고백으로 터지는 장면 — '타이밍'이라는 첫사랑의 숙제가 가장 아프게 남습니다.", "orig": "[응팔 레전드] ※응팔 명대사※ 좋아하고 사랑한다고 덕선에게 고백하는 정환, 짠내 폭발,,,ㅠㅠㅠ", "channel": "tvN D ENT", "published": "2019-04-06", "dur": "8:36", "sec": 516, "views": 2706377, "embeddable": true, "privacy": "public"}, {"id": "dv4YIPrqONs", "title": "9장 · 어남택 — 덕선에게만 직진하는 택이", "badge": "첫사랑 · 설렘", "why": "정환과 다른 방식으로 덕선에게 직진하는 택이 — 친구들 앞에 선전포고하고 선키스까지, 설렘 포인트가 몰아치는 순간들입니다.", "orig": "[#응답하라레전드] 덕선이 좋아한다고 친구들한테 선전포고 하고...선키스도 날리는 박력 쩌는 택이 모음집💛", "channel": "tvN D ENT", "published": "2019-04-06", "dur": "10:19", "sec": 619, "views": 7208090, "embeddable": true, "privacy": "public"}, {"id": "8zKxIuJ46Nw", "title": "10장 · 부성 — 비행기 사고 소식에 오열하는 택이 아빠", "badge": "가족 · 눈물", "why": "무뚝뚝하던 최무성 아빠가 아들 소식에 처음으로 주저앉는 장면 — 부자 사이의 미안함과 사랑이 한꺼번에 터집니다.", "orig": "[#응답하라레전드] 택이의 비행기 사고 소식에 오열하는 택이 아빠 | #응답하라1988 | #Diggle", "channel": "tvN D STUDIO", "published": "2019-03-15", "dur": "3:58", "sec": 238, "views": 5632668, "embeddable": true, "privacy": "public"}, {"id": "vHYhr__D5wo", "title": "11장 · 보라 X 선우 — 6년 만의 재회", "badge": "로맨스 · 명장면", "why": "비밀 연애 후 6년 만에 다시 마주한 보라와 선우 — 두 사람의 늦은 재회가 쌍문동 이야기를 따뜻하게 채웁니다.", "orig": "[#BestofReply] (ENG/SPA/IND) Bora♥Sun Woo Back Together After 6 Years | #Reply1988 | #Diggle", "channel": "tvN D ENT", "published": "2019-09-10", "dur": "2:54", "sec": 174, "views": 12234436, "embeddable": true, "privacy": "public"}, {"id": "30qmMTKxjBQ", "title": "12장 · 피날레 — 최택의 신박한 프러포즈", "badge": "반전 · 결말", "why": "어릴 적부터 덕선을 마음에 둔 택이 마침내 프러포즈하는 엉뚱한 한 방 — 1988년 쌍문동 이야기를 웃음으로 닫습니다.", "orig": "EP20-10 박보검의 신박한 프러포즈ㅋㅋㅋ [#응답하라1988]", "channel": "tvN DRAMA", "published": "2016-01-16", "dur": "1:15", "sec": 75, "views": 962476, "embeddable": true, "privacy": "public"}], "runtime": "56분 54초"}, {"key": "1994", "tab": "탭 2 · 응답하라 1994", "title": "응답하라 1994", "era": "1994", "air": "2013", "episodes": 21, "tagline": "신촌 하숙집 팔도 청춘 · 농구대잔치 · 서태지 · 삼각 로맨스", "count": 10, "total_sec": 4970, "items": [{"id": "x6hrVkt5PAc", "title": "1장 · 서울 상경 — 신촌 하숙집에 모인 팔도 청춘", "badge": "시대 감성", "why": "1994년 잠실 농구대잔치 열기 속, 지방에서 서울로 올라온 스무 살 청춘들이 신촌 하숙집에 모이는 첫 장면입니다.", "orig": "응답하라 1994 - Ep.02 : 하숙집 독방에 들어올 하숙생들의 열전!", "channel": "CJ ENM", "published": "2013-10-19", "dur": "3:45", "sec": 225, "views": 4919258, "embeddable": true, "privacy": "public"}, {"id": "NzO81uojVh0", "title": "2장 · 밥상 — '자 얘들아 씹자' 큰손 일화 엄마의 식탁", "badge": "가족 · 웃음", "why": "하숙집 주인 '큰손' 이일화 엄마가 차린 상다리 휘어지는 밥상 — 팔도에서 온 스무 살 하숙생들의 거침없는 먹방이 시작됩니다.", "orig": "자 얘들아 씹자. 큰손 일화 어머니 때문에 상 다리가 겨우 버티고 서있는 신촌하숙의 식탁 | #응답하라1994 #Diggle", "channel": "tvN D ENT", "published": "2019-10-06", "dur": "7:21", "sec": 441, "views": 14463277, "embeddable": true, "privacy": "public"}, {"id": "Jf1BRhqJwjw", "title": "3장 · 현실 남매 — 국수 한 그릇에 끝없는 전쟁", "badge": "웃음", "why": "한 그릇 국수를 두고 끝없이 티격태격하는 나정과 쓰레기, 그 사이에서 터지는 성동일 아빠의 애드립까지 — 하숙집 대표 남매 케미입니다.", "orig": "역시 응답하라 하면 큰 손 이일화! 한 대접 국수 앞에 두고 끝없이 싸우는 현실 남매 나정x쓰레기 (feat.알 낳는 성동일) | #응답하라1994 EP1-02", "channel": "디글 클래식 :Diggle Classic", "published": "2019-12-05", "dur": "6:26", "sec": 386, "views": 5082117, "embeddable": true, "privacy": "public"}, {"id": "zubtLhb1wzw", "title": "4장 · 3:3 미팅 — 쓰레기가 주선한 소개팅 대작전", "badge": "웃음 · 로맨스", "why": "쓰레기가 판을 벌인 3:3 맞선 — 90년대 소개팅 문화와 하숙생들의 어설픈 연애가 한꺼번에 웃음으로 터집니다.", "orig": "12분⏱️쓰레기가 주선한 3:3미팅ㅋㅋㅋㅋ소개팅 실패 꿀팁 영상 | 응답하라1994", "channel": "tvN D ENT", "published": "2019-11-08", "dur": "11:38", "sec": 698, "views": 3547216, "embeddable": true, "privacy": "public"}, {"id": "9Ui3oz27TUo", "title": "5장 · 1994 — 서태지와 아이들 덕질", "badge": "시대 감성 · 음악", "why": "1994년 대학가를 뒤흔든 서태지와 아이들 — 그 시절 누구나 한 번쯤 해봤던 '덕질'의 추억을 되살립니다.", "orig": "[#응답하라레전드]  90년대 사람이라면 폭풍 공감하는서태지와 아이들 덕질 | #응답하라 1994 | #Diggle", "channel": "tvN D STUDIO", "published": "2019-04-06", "dur": "13:16", "sec": 796, "views": 781444, "embeddable": true, "privacy": "public"}, {"id": "voeEUs0w3MI", "title": "6장 · 삼천포 X 윤진 — 본격 로맨스의 시작", "badge": "로맨스", "why": "티격태격하던 삼천포와 윤진이 집에 가는 길에 마음이 열리는 순간 — 응답하라 1994의 달달한 서브 커플이 시작됩니다.", "orig": "[#지나철]⏱️12분⏱️ 삼천포와 윤진이의 본격 로맨스 시작♥ 집 가는 길 달달구리 영상보니까 시간순삭~~ | #띵작선_응답하라1994 | #Diggle", "channel": "tvN D ENT", "published": "2019-11-15", "dur": "12:22", "sec": 742, "views": 8624128, "embeddable": true, "privacy": "public"}, {"id": "C_vEmE60sDY", "title": "7장 · 쓰레기 X 나정 — 더 이상 숨기지 못하는 마음", "badge": "첫사랑 · 설렘", "why": "나정이를 향한 마음을 더 이상 숨기지 않기로 한 쓰레기 — 하숙집 '남매'에서 연인으로 넘어가는 두 사람의 달콤한 데이트가 시작됩니다.", "orig": "응답하라 1994 - Ep.12 : 더 이상 마음을 숨기지 않는 쓰레기, 그리고 둘의 데이트", "channel": "CJ ENM", "published": "2013-11-30", "dur": "4:21", "sec": 261, "views": 2087942, "embeddable": true, "privacy": "public"}, {"id": "lUGr-Xvh5qA", "title": "8장 · 칠봉이 — 정면돌파 짝사랑", "badge": "첫사랑 · 눈물", "why": "야구 국가대표 칠봉이의 곧은 고백과 이뤄지지 못하는 짝사랑 — 삼각관계의 가장 짠한 쪽을 보여주는 15분입니다.", "orig": "15분⏱️ 칠봉이의 정면돌파! 벗어날 방법을 알면서도 벗어나지 못하는 짝사랑 | 응답하라1994", "channel": "tvN D ENT", "published": "2019-11-20", "dur": "15:18", "sec": 918, "views": 912825, "embeddable": true, "privacy": "public"}, {"id": "8OcSu1Icy8E", "title": "9장 · 아빠 동일 — '진짜 아들' 쓰레기에게 보내는 진심", "badge": "가족 · 명장면", "why": "진짜 아들처럼 가족이 되어준 쓰레기에게 나정 아빠 성동일이 처음으로 솔직한 마음을 꺼내는 장면 — 하숙집의 정이 가족이 되는 순간입니다.", "orig": "응답하라 1994 - Ep.19 : 진짜 아들이 되어줬던 쓰레기에게 솔직한 마음을 이야기하는 동일", "channel": "CJ ENM", "published": "2013-12-22", "dur": "3:37", "sec": 217, "views": 3263533, "embeddable": true, "privacy": "public"}, {"id": "QESBnPkxg0g", "title": "10장 · 피날레 — 밝혀지는 나정의 남편, 김재준", "badge": "반전 · 결말", "why": "드디어 밝혀지는 나정의 남편 김재준 — 21화 내내 시청자를 애태운 '남편 찾기'가 결혼식과 함께 따뜻하게 끝납니다.", "orig": "응답하라 1994 - Ep.21 : 드디어 밝혀지는 나정의 남편, 김재준", "channel": "CJ ENM", "published": "2013-12-29", "dur": "4:46", "sec": 286, "views": 2770514, "embeddable": true, "privacy": "public"}], "runtime": "1시간 22분"}, {"key": "1997", "tab": "탭 3 · 응답하라 1997", "title": "응답하라 1997", "era": "1997", "air": "2012", "episodes": 16, "tagline": "부산 고교 시절 · H.O.T. 팬덤 · 성시원 X 윤윤제", "count": 10, "total_sec": 5014, "items": [{"id": "cKh9EP1d__8", "title": "1장 · 부산 고교 시절 — '개딸' 성시원과 아빠 성동일", "badge": "가족 · 웃음", "why": "1997년 부산, H.O.T.에 빠진 딸과 그걸 못마땅해하는 아빠의 아침부터 저녁까지 — '개딸'이라는 유행어를 만든 첫 웃음입니다.", "orig": "성동일X정은지 '개딸' 이라는 단어를 유행시킨 장본인들ㅋㅋㅋ딸이면 아빠랑 이렇게 싸워본 적 꼭 있다!! | #빠져드는혼종_응답하라1997 | #Diggle", "channel": "tvN D STUDIO", "published": "2019-10-12", "dur": "12:25", "sec": 745, "views": 12300556, "embeddable": true, "privacy": "public"}, {"id": "AYf1TmoNTFs", "title": "2장 · 응칠 부부 — 말빨 대잔치", "badge": "웃음 · 가족", "why": "시원이네 부모님 성동일·이일화 부부의 티격태격 말싸움 모음 — 부산 사투리 말빨이 폭발하는 응칠네 집안 대소동입니다.", "orig": "※이어폰 필수※ 성동일X이일화 말빨에 자꾸 보게되는 중독성 甲 응칠 부부싸움 모음ㅋㅋㅋ 시원이 윤제 귀에서 피날 듯;; | #빠져드는혼종_응답하라1997 | #Diggle", "channel": "tvN D STUDIO", "published": "2019-10-10", "dur": "7:37", "sec": 457, "views": 9402183, "embeddable": true, "privacy": "public"}, {"id": "zHULyYc5_0o", "title": "3장 · 졸업식 날 — 남의 부모 빌려쓰기 대작전", "badge": "가족 · 눈물", "why": "부모님이 안 계신 윤제에게 졸업식 날 자기 엄마 아빠를 빌려주느라 정작 자기 사진은 못 찍은 시원 — 웃음 속에 윤제의 사연과 두 사람의 남다른 우정이 짠하게 스칩니다.", "orig": "EP1-04 그래여~~ 지는 부모가 업서여~ 졸업식날 서인국한테 엄마아빠 빌려주고 졸업사진 못 찍은 정은지ㅋㅋㅋ | #응답하라1997 120724", "channel": "디글 클래식 :Diggle Classic", "published": "2019-09-30", "dur": "5:32", "sec": 332, "views": 6612387, "embeddable": true, "privacy": "public"}, {"id": "D9nkB7Zap54", "title": "4장 · 서울에서 온 전학생 — 젝키 리더를 닮은 도학찬", "badge": "명장면", "why": "광안고에 서울에서 전학 온 카리스마 넘치는 전학생 도학찬 — 젝스키스 리더를 빼닮은 얼굴로 학교가 술렁이고, 시원의 고등학교 생활에 새로운 바람이 붑니다.", "orig": "EP3-04 ☆서울에서 온 전학생 등장☆ 우와 젝키 리더랑 진짜 똑같이 생겼다! | #응답하라1997 120731", "channel": "디글 클래식 :Diggle Classic", "published": "2019-10-01", "dur": "3:00", "sec": 180, "views": 1753811, "embeddable": true, "privacy": "public"}, {"id": "Uz4-G7hez7Y", "title": "5장 · H.O.T. vs 젝스키스 — 1997 팬덤 대전쟁", "badge": "시대 감성", "why": "골든디스크 시상식 앞에서 벌어진 H.O.T.와 젝스키스 팬들의 전설의 기싸움 — 1997년 덕질 문화를 그대로 담았습니다.", "orig": "응답하라 1997 - \"reply1997\" Ep.10 : H.O.T VS 젝스키스 팬들의 전설의 '대전쟁'이 시작되다!", "channel": "CJ ENM", "published": "2012-08-23", "dur": "4:52", "sec": 292, "views": 1275683, "embeddable": true, "privacy": "public"}, {"id": "iMvX4_8GwM0", "title": "6장 · 날 좋아하는 남사친 — 윤윤제의 일편단심", "badge": "첫사랑 · 설렘", "why": "학교 인기짱이었는데 시원 앞에서만 한없이 다정한 윤제 — 남사친과 여사친 사이의 설레는 경계선이 드러납니다.", "orig": "EP7-04 날 좋아하는 남사친이 알고 보니 학교 인기짱?! 서인국의 일편단심 정은지 바라기 모먼트 | #응답하라1997 120814", "channel": "디글 클래식 :Diggle Classic", "published": "2019-10-13", "dur": "5:11", "sec": 311, "views": 3505407, "embeddable": true, "privacy": "public"}, {"id": "ohxRshGhdDc", "title": "7장 · 아빠의 진심 — '시원이 결혼식 때까지만…'", "badge": "가족 · 눈물", "why": "딸 시원이 결혼식 때까지만 살게 해 달라던 아빠 성동일 — 티격태격해도 개딸을 향한 마음은 누구보다 깊다는 게 드러나는 응칠 최고의 눈물 장면입니다.", "orig": "EP5-08 \"시원이 결혼식 때까지만 살게 해주세요\" 매일 티격태격 싸워도 개딸 사랑은 아빠뿐😿 | #응답하라1997 120807", "channel": "디글 클래식 :Diggle Classic", "published": "2019-10-12", "dur": "6:31", "sec": 391, "views": 359789, "embeddable": true, "privacy": "public"}, {"id": "K0v9wpV10gA", "title": "8장 · 노래방 고백 — '나 너 억수로 좋아하거든'", "badge": "첫사랑 · 클라이맥스", "why": "시원의 스무 번째 생일, 노래방에서 윤제가 숨겨둔 마음을 터뜨리는 장면 — '친구? 지랄하네'라는 명대사가 나오는 고백의 정점입니다.", "orig": "⏱15분⏱ 응칠 레전드 명장면, 숨겨왔던 마음이 폭발하는 윤윤제의 노래방 고백씬ㅜㅜ [#응답하라1997]", "channel": "tvN D ENT", "published": "2019-11-14", "dur": "16:30", "sec": 990, "views": 1078189, "embeddable": true, "privacy": "public"}, {"id": "HZOnWmsuTPE", "title": "9장 · 6년 만의 재회 — '내는 니 좋다'", "badge": "로맨스 · 재회", "why": "고백을 뒤로하고 6년이 흐른 뒤, 이번엔 시원이가 먼저 묻습니다. '니 아직 내 좋아하나' — 두 사람의 사랑이 다시 움직이는 장면입니다.", "orig": "⏱15분⏱ \"니 아직 내 좋아하나\" 겁나 쎈 직진녀 정은지의 직진고백 [#응답하라1997]", "channel": "tvN D ENT", "published": "2019-11-19", "dur": "16:18", "sec": 978, "views": 3246649, "embeddable": true, "privacy": "public"}, {"id": "mVnk362XCA8", "title": "10장 · 피날레 — 2012 동창회, 꼬마 아이의 정체", "badge": "반전 · 결말", "why": "2012년 동창회에 등장한 한 꼬마 아이 — 그 정체가 밝혀지며 윤제와 시원의 결말까지 따뜻하게 확인시켜 주는 최종화입니다.", "orig": "응답하라 1997 - \"reply1997\" Ep.16 : 동창회에 한 꼬마 아이가 등장했다. 그 아이의 정체는?", "channel": "CJ ENM", "published": "2012-09-19", "dur": "5:38", "sec": 338, "views": 2524424, "embeddable": true, "privacy": "public"}], "runtime": "1시간 23분"}];
+const SAVE_KEY = "reply_series_player_state_v1";
+
+let activeTab = 0;
+let idxByTab = [0, 0, 0];
+let customVideos = [[], [], []];
+let autoPlayNext = true;
+let autoNextSeries = true;
+let currentIdx = 0;
+let player = null;
+let ready = false;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (typeof s.tab === "number" && s.tab >= 0 && s.tab < SERIES.length) activeTab = s.tab;
+    if (typeof s.auto === "boolean") autoPlayNext = s.auto;
+    if (typeof s.autoSeries === "boolean") autoNextSeries = s.autoSeries;
+    if (Array.isArray(s.idxByTab)) idxByTab = SERIES.map((_, i) => (typeof s.idxByTab[i] === "number" ? s.idxByTab[i] : 0));
+    if (Array.isArray(s.custom)) customVideos = SERIES.map((_, i) => (Array.isArray(s.custom[i]) ? s.custom[i] : []));
+    if (typeof s.idx === "number" && s.idx >= 0) idxByTab[activeTab] = s.idx;
+  } catch (e) {}
+  currentIdx = idxByTab[activeTab] || 0;
+}
+
+function saveState() {
+  try {
+    idxByTab[activeTab] = currentIdx;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      tab: activeTab, idx: currentIdx, idxByTab, auto: autoPlayNext, autoSeries: autoNextSeries, custom: customVideos
+    }));
+  } catch (e) {}
+}
+
+function getList(tabIdx) {
+  const t = typeof tabIdx === "number" ? tabIdx : activeTab;
+  return [...SERIES[t].items, ...(customVideos[t] || [])];
+}
+
+function setStatus(msg, cls) {
+  const el = document.getElementById("statusBar");
+  el.textContent = msg;
+  el.className = "status-bar" + (cls ? " " + cls : "");
+}
+
+function escapeHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+function renderTabs() {
+  document.querySelectorAll(".tab").forEach((b, i) => {
+    b.className = "tab" + (i === activeTab ? " active" : "");
+  });
+  document.querySelectorAll(".tl-step").forEach((b) => {
+    const i = Number(b.dataset.tab);
+    b.className = "tl-step" + (i === activeTab ? " active" : "");
+  });
+  const s = SERIES[activeTab];
+  document.getElementById("shTitle").textContent = `응답하라 ${s.key} · 극중 ${s.era}년 · ${s.air} 방영 (${s.episodes}부작)`;
+  document.getElementById("shSub").textContent = `${s.tagline} · ${s.count}장 · 약 ${s.runtime}`;
+}
+
+function renderList() {
+  const list = getList();
+  const box = document.getElementById("playlist");
+  box.innerHTML = "";
+  list.forEach((v, i) => {
+    const row = document.createElement("div");
+    row.className = "item" + (i === currentIdx ? " current" : "");
+    row.title = v.orig ? "원제: " + v.orig : "";
+    row.innerHTML = `
+      <div class="num">${i + 1}</div>
+      <div class="info">
+        <div class="ibadge">${escapeHtml(v.badge || "영상")} · ${escapeHtml(v.dur || "")}</div>
+        <div class="ititle">${escapeHtml(v.title)}</div>
+        ${v.why ? `<div class="iwhy">${escapeHtml(v.why)}</div>` : ""}
+        <div class="imeta">${escapeHtml(v.channel || "")}</div>
+      </div>`;
+    row.onclick = () => playAt(i);
+    box.appendChild(row);
+    if (i === currentIdx) {
+      setTimeout(() => row.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+    }
+  });
+  const s = SERIES[activeTab];
+  document.getElementById("progressText").textContent = `${activeTab + 1}/3 시리즈 · ${Math.min(currentIdx + 1, list.length)} / ${list.length}장`;
+  document.getElementById("btnAuto").className = autoPlayNext ? "active" : "";
+  document.getElementById("btnAuto").textContent = "자동 연속 재생: " + (autoPlayNext ? "켜짐" : "꺼짐");
+  document.getElementById("btnAutoSeries").className = autoNextSeries ? "active" : "";
+  document.getElementById("btnAutoSeries").textContent = "시리즈 자동 넘김: " + (autoNextSeries ? "켜짐" : "꺼짐");
+  renderTabs();
+}
+
+function updateNow(v) {
+  if (!v) return;
+  document.getElementById("nowBadge").textContent = v.badge || "재생 중";
+  document.getElementById("nowSeries").textContent = "응답하라 " + SERIES[activeTab].key + " · " + (currentIdx + 1) + "번째 장";
+  document.getElementById("nowTitle").textContent = v.title;
+  document.getElementById("nowWhy").textContent = v.why || "";
+  document.getElementById("nowMeta").textContent = `${v.channel || ""} · 길이 ${v.dur || "-"}`;
+}
+
+function playAt(idx) {
+  const list = getList();
+  if (!list.length) return;
+  if (idx < 0) idx = 0;
+  if (idx >= list.length) { setStatus("마지막 장까지 모두 보셨습니다."); return; }
+  currentIdx = idx;
+  idxByTab[activeTab] = idx;
+  const v = list[currentIdx];
+  updateNow(v);
+  renderList();
+  saveState();
+  if (ready && player && player.loadVideoById) {
+    player.loadVideoById(v.id);
+    setStatus(`재생 중 (${activeTab + 1}/3 시리즈 · ${currentIdx + 1}/${list.length}): 끝나면 다음 장으로 자동 이동합니다.`, "ok");
+  }
+}
+
+function switchTab(t, startIdx) {
+  if (t < 0 || t >= SERIES.length) return;
+  activeTab = t;
+  const list = getList();
+  let idx = typeof startIdx === "number" ? startIdx : (idxByTab[t] || 0);
+  if (idx >= list.length) idx = 0;
+  currentIdx = idx;
+  const v = list[currentIdx];
+  if (v) updateNow(v);
+  renderList();
+  saveState();
+  if (ready && player && player.loadVideoById && v) {
+    player.loadVideoById(v.id);
+    setStatus(`응답하라 ${SERIES[t].key} 시작 (${currentIdx + 1}/${list.length}): 끝나면 다음 장으로 자동 이동합니다.`, "ok");
+  }
+}
+
+function extractVideoId(input) {
+  const s = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+loadState();
+if (activeTab >= SERIES.length) activeTab = 0;
+if (currentIdx >= getList().length) currentIdx = 0;
+renderList();
+updateNow(getList()[currentIdx]);
+
+const tag = document.createElement("script");
+tag.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(tag);
+
+window.onYouTubeIframeAPIReady = function() {
+  const v = getList()[currentIdx];
+  player = new YT.Player("player", {
+    videoId: v ? v.id : "",
+    playerVars: { autoplay: 0, playsinline: 1, rel: 0, modestbranding: 1 },
+    events: {
+      onReady: () => {
+        ready = true;
+        setStatus("준비 완료. 첫 영상만 재생을 누르면 시리즈 끝까지 자동으로 이어집니다.", "ok");
+      },
+      onStateChange: (e) => {
+        const st = e.data;
+        if (st === YT.PlayerState.PLAYING) document.getElementById("btnPlay").textContent = "⏸ 일시정지";
+        if (st === YT.PlayerState.PAUSED) document.getElementById("btnPlay").textContent = "▶ 재생";
+        if (st === YT.PlayerState.ENDED && autoPlayNext) {
+          const list = getList();
+          if (currentIdx + 1 < list.length) {
+            playAt(currentIdx + 1);
+          } else if (autoNextSeries && activeTab + 1 < SERIES.length) {
+            const nextT = activeTab + 1;
+            setStatus(`응답하라 ${SERIES[activeTab].key} 마지막 장 완료! 다음 시리즈 응답하라 ${SERIES[nextT].key}로 넘어갑니다.`, "ok");
+            switchTab(nextT, 0);
+          } else {
+            setStatus(activeTab === SERIES.length - 1 ? "응답하라 3부작을 모두 감상하셨습니다!" : "이 시리즈의 마지막 장까지 모두 보셨습니다.");
+          }
+        }
+      },
+      onError: () => {
+        if (autoPlayNext) {
+          setStatus("이 영상은 외부 재생이 막혀 있어 2초 뒤 다음 장으로 자동 이동합니다.", "err");
+          setTimeout(() => playAt(currentIdx + 1), 2000);
+        } else {
+          setStatus("이 영상은 외부 재생이 막혀 있습니다. [유튜브에서 열기] 버튼을 눌러 주세요.", "err");
+        }
+      }
+    }
+  });
+};
+
+document.getElementById("btnPlay").onclick = () => {
+  if (!ready || !player) return;
+  try {
+    const st = player.getPlayerState();
+    if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) {
+      player.pauseVideo();
+    } else {
+      player.playVideo();
+      setStatus(`재생 중 (${activeTab + 1}/3 시리즈 · ${currentIdx + 1}/${getList().length}): 끝나면 다음 장으로 자동 이동합니다.`, "ok");
+    }
+  } catch (e) {}
+};
+document.getElementById("btnPrev").onclick = () => playAt(currentIdx - 1);
+document.getElementById("btnNext").onclick = () => playAt(currentIdx + 1);
+document.getElementById("btnAuto").onclick = () => { autoPlayNext = !autoPlayNext; renderList(); saveState(); };
+document.getElementById("btnAutoSeries").onclick = () => { autoNextSeries = !autoNextSeries; renderList(); saveState(); };
+document.getElementById("btnYtLink").onclick = () => {
+  const v = getList()[currentIdx];
+  if (v) window.open("https://www.youtube.com/watch?v=" + v.id, "_blank");
+};
+document.querySelectorAll(".tab").forEach((b) => {
+  b.onclick = () => switchTab(Number(b.dataset.tab), 0);
+});
+document.querySelectorAll(".tl-step").forEach((b) => {
+  b.onclick = () => switchTab(Number(b.dataset.tab), 0);
+});
+document.getElementById("btnAdd").onclick = () => {
+  const inp = document.getElementById("addInput");
+  const vid = extractVideoId(inp.value);
+  if (!vid) { setStatus("유튜브 영상 주소나 11자리 영상 ID를 입력해 주세요.", "err"); return; }
+  if (getList().some((x) => x.id === vid)) { setStatus("이미 목록에 있는 영상입니다.", "err"); return; }
+  customVideos[activeTab].push({ id: vid, title: "직접 추가한 영상 (" + vid + ")", channel: "YouTube", dur: "-", badge: "사용자 추가", why: "직접 이어 붙인 영상" });
+  inp.value = "";
+  saveState();
+  renderList();
+  setStatus("목록 맨 아래에 추가했습니다. 순서대로 자동 재생됩니다.", "ok");
+};
+</script>
+</body>
+</html>
