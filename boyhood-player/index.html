@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>소년시대 유튜브 자동 연속 재생기</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #181c24;
+    --panel-2: #222834;
+    --text: #f3f5f8;
+    --muted: #9aa4b2;
+    --accent: #38bdf8;
+    --accent-2: #0ea5e9;
+    --border: #2c3342;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .layout {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .player-card, .list-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .video-wrap {
+    position: relative;
+    width: 100%;
+    padding-top: 56.25%;
+    background: #000;
+  }
+  #player {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .now-playing {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .now-badge {
+    display: inline-block;
+    background: rgba(56,189,248,0.16);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+  .now-title { margin: 0; font-size: 18px; font-weight: 700; }
+  .now-meta { margin-top: 4px; font-size: 13px; color: var(--muted); }
+  .controls {
+    padding: 12px 16px 16px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+  button.active { background: rgba(56,189,248,0.2); border-color: var(--accent); color: var(--accent); }
+  .status-bar { padding: 0 16px 14px; font-size: 13px; color: var(--muted); }
+  .status-bar.err { color: var(--danger); }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab {
+    flex: 1;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 12px;
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: rgba(56,189,248,0.06);
+  }
+  .playlist { max-height: 540px; overflow-y: auto; padding: 8px; }
+  .item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    margin-bottom: 4px;
+  }
+  .item:hover { background: var(--panel-2); }
+  .item.current { background: rgba(56,189,248,0.14); border-color: var(--accent); }
+  .item .num { min-width: 28px; font-size: 13px; font-weight: 700; color: var(--muted); padding-top: 2px; }
+  .item.current .num { color: var(--accent); }
+  .item .info { flex: 1; min-width: 0; }
+  .item .ititle { font-size: 14px; font-weight: 600; color: var(--text); word-break: keep-all; }
+  .item .imeta { margin-top: 3px; font-size: 12px; color: var(--muted); }
+  .add-box { border-top: 1px solid var(--border); padding: 12px; display: flex; gap: 8px; }
+  .add-box input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+  }
+  .note { max-width: 1280px; margin: 0 auto 24px; padding: 0 16px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>소년시대 유튜브 자동 연속 재생기</h1>
+    <div class="sub">한 편이 끝나면 손 안 대고 다음 편으로 자동 이동 · 마지막 본 위치 자동 기억</div>
+  </div>
+  <div class="sub" id="progressText">1 / 35</div>
+</header>
+
+<main class="layout">
+  <section class="player-card">
+    <div class="video-wrap">
+      <div id="player"></div>
+    </div>
+    <div class="now-playing">
+      <span class="now-badge" id="nowBadge">준비 중</span>
+      <h2 class="now-title" id="nowTitle">재생 버튼을 누르면 1편부터 연속 재생됩니다</h2>
+      <div class="now-meta" id="nowMeta"></div>
+    </div>
+    <div class="controls">
+      <button class="primary" id="btnPrev">이전 편</button>
+      <button class="primary" id="btnNext">다음 편</button>
+      <button id="btnAuto" class="active">자동 연속 재생: 켜짐</button>
+      <button id="btnYtLink">유튜브에서 열기</button>
+    </div>
+    <div class="status-bar" id="statusBar">안내: 첫 영상만 한 번 눌러 재생하시면 이후에는 자동으로 끝까지 이어집니다.</div>
+  </section>
+
+  <aside class="list-card">
+    <div class="tabs">
+      <button class="tab active" id="tabStory">스토리 순서 (35편)</button>
+      <button class="tab" id="tabExtra">비하인드·기타 (39편)</button>
+    </div>
+    <div class="playlist" id="playlist"></div>
+    <div class="add-box">
+      <input type="text" id="addInput" placeholder="추가할 유튜브 주소나 영상 ID 붙여넣기" />
+      <button id="btnAdd">추가</button>
+    </div>
+  </aside>
+</main>
+
+<div class="note">
+  이 파일은 브라우저(컴퓨터 크롬·엣지 / 휴대폰 브라우저)에서 열어 쓰는 전용 자동 연속 재생기입니다. 외부 재생이 차단된 영상은 자동으로 건너뛰며, 목록 아래 칸에 다른 유튜브 주소나 ID를 붙여 넣으면 같은 흐름에 바로 이어서 볼 수 있습니다.
+</div>
+
+<script>
+const STORY_VIDEOS = [{"id": "ltKzNHiTrZY", "title": "《소년시대》1980년대 충청도 향수가 진~하게 느껴지는 드라마 1화, 2화 몰아보기 | 임시완, 이선빈", "channel": "무비셀라 CINEMA CLUB", "dur": "12:34", "sec": 754, "group": "story", "badge": "1·2화 요약"}, {"id": "SBCOxQNnXvM", "title": "소년시대 | 1화 하이라이트 | 병태랑 싸워서 이길 수 있겄다~ 손?", "channel": "쿠팡플레이 Coupang Play", "dur": "1:54", "sec": 114, "group": "story", "badge": "1화 하이라이트"}, {"id": "N4_wUiJp-GY", "title": "소년시대 | 1회 | 이이! 이게 바로 충청도여!", "channel": "쿠팡플레이 Coupang Play", "dur": "0:14", "sec": 14, "group": "story", "badge": "1화"}, {"id": "Sc1ZM10cpAU", "title": "소년시대 | 1회 | 병태가 서럽게 우는 이유는?", "channel": "쿠팡플레이 Coupang Play", "dur": "0:34", "sec": 34, "group": "story", "badge": "1화"}, {"id": "jRGklSTKiQw", "title": "소년시대 | 2화 하이라이트 | 선화는 슈~크림 빵을 좋아한댜", "channel": "쿠팡플레이 Coupang Play", "dur": "1:50", "sec": 110, "group": "story", "badge": "2화 하이라이트"}, {"id": "dJo-HCh2DHU", "title": "소년시대 | 2화 하이라이트 | 흑거미 언니, 머리 하고 싶은겨?", "channel": "쿠팡플레이 Coupang Play", "dur": "2:38", "sec": 158, "group": "story", "badge": "2화 하이라이트"}, {"id": "WlInMXqYrao", "title": "소년시대 | 2회 | 병태는 쭈구리가 아녀!", "channel": "쿠팡플레이 Coupang Play", "dur": "0:48", "sec": 48, "group": "story", "badge": "2화"}, {"id": "c0UHkrr9S1k", "title": "소년시대 | 2회 |  아산백호는 축구를 못한다?", "channel": "쿠팡플레이 Coupang Play", "dur": "0:59", "sec": 59, "group": "story", "badge": "2화"}, {"id": "itNPVid6qLM", "title": "소년시대 | 3화 하이라이트 | 이 구역 춤신춤왕", "channel": "쿠팡플레이 Coupang Play", "dur": "2:40", "sec": 160, "group": "story", "badge": "3화 하이라이트"}, {"id": "6Wt2w4qwwSM", "title": "소년시대 | 3화 하이라이트 | 누가 여기에 X 싼 겨", "channel": "쿠팡플레이 Coupang Play", "dur": "3:52", "sec": 232, "group": "story", "badge": "3화 하이라이트"}, {"id": "CPPrUrUuPEI", "title": "소년시대 | 3회 | 병태 급해유~", "channel": "쿠팡플레이 Coupang Play", "dur": "0:42", "sec": 42, "group": "story", "badge": "3화"}, {"id": "TgO1AJ5d5gA", "title": "소년시대 | 3회 | 극 T 병태", "channel": "쿠팡플레이 Coupang Play", "dur": "0:36", "sec": 36, "group": "story", "badge": "3화"}, {"id": "cYi7po5Mxpo", "title": "소년시대 | 3회 | 임시완 등에서 설렌 이선빈", "channel": "쿠팡플레이 Coupang Play", "dur": "0:46", "sec": 46, "group": "story", "badge": "3화"}, {"id": "3s54k-PwfN0", "title": "소년시대 | 4화 하이라이트 | 충청도 주뎅이 배틀", "channel": "쿠팡플레이 Coupang Play", "dur": "1:47", "sec": 107, "group": "story", "badge": "4화 하이라이트"}, {"id": "W95UxYFMeAA", "title": "소년시대 | 4회 | 부여즈 아주 심쿵이여~", "channel": "쿠팡플레이 Coupang Play", "dur": "0:29", "sec": 29, "group": "story", "badge": "4화"}, {"id": "-fZlLiOSAM8", "title": "소년시대 | 5화 하이라이트 | 목숨 걸고 하는 고백", "channel": "쿠팡플레이 Coupang Play", "dur": "2:53", "sec": 173, "group": "story", "badge": "5화 하이라이트"}, {"id": "_gsUvxK0jPk", "title": "소년시대 | 5화 하이라이트 | 키-쓰가 그렇게 하고 싶응겨?", "channel": "쿠팡플레이 Coupang Play", "dur": "3:33", "sec": 213, "group": "story", "badge": "5화 하이라이트"}, {"id": "nfJmUujF7qA", "title": "소년시대 | 5회 | 달밤에 병태 누구랑 얘기하능 겨?", "channel": "쿠팡플레이 Coupang Play", "dur": "0:57", "sec": 57, "group": "story", "badge": "5화"}, {"id": "4oENN708KSY", "title": "소년시대 | 5회 | 백마 탄 병태 등장!?", "channel": "쿠팡플레이 Coupang Play", "dur": "1:00", "sec": 60, "group": "story", "badge": "5화"}, {"id": "mOORVcxIUCE", "title": "소년시대 | 6화 하이라이트 | 맴찢볼찢 병태", "channel": "쿠팡플레이 Coupang Play", "dur": "4:01", "sec": 241, "group": "story", "badge": "6화 하이라이트"}, {"id": "5Dv1sdaAqZk", "title": "소년시대 | 6회 | 팝스멜팅 병태 맴", "channel": "쿠팡플레이 Coupang Play", "dur": "1:00", "sec": 60, "group": "story", "badge": "6화"}, {"id": "9Obzwp6woLw", "title": "소년시대 | 7화 하이라이트 | 무너진 서열", "channel": "쿠팡플레이 Coupang Play", "dur": "2:25", "sec": 145, "group": "story", "badge": "7화 하이라이트"}, {"id": "5Yb3WWA26OI", "title": "소년시대 | 7화 | 지영의 일침", "channel": "쿠팡플레이 Coupang Play", "dur": "1:00", "sec": 60, "group": "story", "badge": "7화"}, {"id": "VvCJPzBu7a8", "title": "소년시대 | 7화 | 잘못된 선택", "channel": "쿠팡플레이 Coupang Play", "dur": "1:00", "sec": 60, "group": "story", "badge": "7화"}, {"id": "7M7JcjRe1D8", "title": "소년시대 | 8화 하이라이트 | 연약한 근육", "channel": "쿠팡플레이 Coupang Play", "dur": "2:48", "sec": 168, "group": "story", "badge": "8화 하이라이트"}, {"id": "ixz6YtkfggM", "title": "소년시대 | 8화 하이라이트 | 흑거미와 아이들", "channel": "쿠팡플레이 Coupang Play", "dur": "2:54", "sec": 174, "group": "story", "badge": "8화 하이라이트"}, {"id": "EGVR-rzNOlI", "title": "소년시대 | 8화 | 덜 맞은겨?", "channel": "쿠팡플레이 Coupang Play", "dur": "0:42", "sec": 42, "group": "story", "badge": "8화"}, {"id": "v_ELOMgtB0I", "title": "소년시대 | 8화 | 빤치 과외", "channel": "쿠팡플레이 Coupang Play", "dur": "1:00", "sec": 60, "group": "story", "badge": "8화"}, {"id": "pHkHBw8RLv8", "title": "소년시대 | 9화 하이라이트 | 흑거미의 남다른 내조", "channel": "쿠팡플레이 Coupang Play", "dur": "3:07", "sec": 187, "group": "story", "badge": "9화 하이라이트"}, {"id": "QOKP179tX5s", "title": "소년시대 | 9화 하이라이트 | 병태는 착해서 탈이여", "channel": "쿠팡플레이 Coupang Play", "dur": "2:08", "sec": 128, "group": "story", "badge": "9화 하이라이트"}, {"id": "fWpiFHodOE0", "title": "소년시대 | 9화 | 병태의 아찔한 펀치", "channel": "쿠팡플레이 Coupang Play", "dur": "0:57", "sec": 57, "group": "story", "badge": "9화"}, {"id": "uGU9o6v1RtQ", "title": "소년시대 | 9화 | 둘이 분위기 뭐여?", "channel": "쿠팡플레이 Coupang Play", "dur": "0:53", "sec": 53, "group": "story", "badge": "9화"}, {"id": "v8senBOeJ28", "title": "소년시대 | 10화 하이라이트 | 완소 병태", "channel": "쿠팡플레이 Coupang Play", "dur": "2:41", "sec": 161, "group": "story", "badge": "10화 하이라이트"}, {"id": "bf0UEEZ__mE", "title": "소년시대 | 10화 | 아산 백호도 못 하는 싸움의 기술", "channel": "쿠팡플레이 Coupang Play", "dur": "0:26", "sec": 26, "group": "story", "badge": "10화"}, {"id": "0F92Sz4dagA", "title": "소년시대 | 위클리 비하인드 EP.10", "channel": "쿠팡플레이 Coupang Play", "dur": "6:01", "sec": 361, "group": "story", "badge": "10화 비하인드(복면)"}];
+const EXTRA_VIDEOS = [{"id": "KtXmEeYVefA", "title": "소년시대 | 위클리 비하인드 EP.1", "channel": "쿠팡플레이 Coupang Play", "dur": "4:07", "sec": 247, "group": "extra", "badge": "비하인드 EP.1"}, {"id": "3hq7NEKpErM", "title": "소년시대 | 위클리 비하인드 EP.2", "channel": "쿠팡플레이 Coupang Play", "dur": "3:56", "sec": 236, "group": "extra", "badge": "비하인드 EP.2"}, {"id": "aI9Lqnsbs-I", "title": "소년시대 | 위클리 비하인드 EP.3", "channel": "쿠팡플레이 Coupang Play", "dur": "5:07", "sec": 307, "group": "extra", "badge": "비하인드 EP.3"}, {"id": "akRl4k_KNxQ", "title": "소년시대 | 위클리 비하인드 EP.4", "channel": "쿠팡플레이 Coupang Play", "dur": "3:32", "sec": 212, "group": "extra", "badge": "비하인드 EP.4"}, {"id": "kCVQKXKH-mg", "title": "소년시대 | 위클리 비하인드 EP.5", "channel": "쿠팡플레이 Coupang Play", "dur": "4:38", "sec": 278, "group": "extra", "badge": "비하인드 EP.5"}, {"id": "z3AgnW-mn5A", "title": "소년시대 | 위클리 비하인드 EP.6", "channel": "쿠팡플레이 Coupang Play", "dur": "5:24", "sec": 324, "group": "extra", "badge": "비하인드 EP.6"}, {"id": "8BxBR6wNyhU", "title": "소년시대 | 위클리 비하인드 EP.7", "channel": "쿠팡플레이 Coupang Play", "dur": "5:34", "sec": 334, "group": "extra", "badge": "비하인드 EP.7"}, {"id": "fkef73tPcnY", "title": "소년시대 | 위클리 비하인드 EP.8", "channel": "쿠팡플레이 Coupang Play", "dur": "4:51", "sec": 291, "group": "extra", "badge": "비하인드 EP.8"}, {"id": "bFD5-45PPew", "title": "소년시대 | 위클리 비하인드 EP.9", "channel": "쿠팡플레이 Coupang Play", "dur": "4:41", "sec": 281, "group": "extra", "badge": "비하인드 EP.9"}, {"id": "puW1glViv1o", "title": "소년시대 | 하드털이 조각 모음", "channel": "쿠팡플레이 Coupang Play", "dur": "6:23", "sec": 383, "group": "extra", "badge": "추가 영상"}, {"id": "e7ggltkXUGk", "title": "소년시대 | 흑거미네 오픈 하우스 (feat. 병태)", "channel": "쿠팡플레이 Coupang Play", "dur": "3:56", "sec": 236, "group": "extra", "badge": "추가 영상"}, {"id": "HHm-7P-EvFM", "title": "소년시대 | 웃음 가득한 촬영 현장", "channel": "쿠팡플레이 Coupang Play", "dur": "4:13", "sec": 253, "group": "extra", "badge": "추가 영상"}, {"id": "6wyr4e1xB2g", "title": "소년시대 | OST Part 3. 깊은 밤에 우리 (performed by 이시우)", "channel": "쿠팡플레이 Coupang Play", "dur": "4:56", "sec": 296, "group": "extra", "badge": "추가 영상"}, {"id": "2r9xKus9I9M", "title": "소년시대 | 미공개 애드리브 영상", "channel": "쿠팡플레이 Coupang Play", "dur": "3:56", "sec": 236, "group": "extra", "badge": "추가 영상"}, {"id": "PxA3OCIQ1SU", "title": "소년시대 | 미공개 NG 영상", "channel": "쿠팡플레이 Coupang Play", "dur": "5:15", "sec": 315, "group": "extra", "badge": "추가 영상"}, {"id": "M3U9hNEyVCs", "title": "소년시대 | 크리스마스 영상", "channel": "쿠팡플레이 Coupang Play", "dur": "0:58", "sec": 58, "group": "extra", "badge": "추가 영상"}, {"id": "ogatb7AyJpQ", "title": "소년시대 | 플레이박스 영상", "channel": "쿠팡플레이 Coupang Play", "dur": "4:56", "sec": 296, "group": "extra", "badge": "추가 영상"}, {"id": "sd5bc0fTEqA", "title": "소년시대 | 9-10화 예고편", "channel": "쿠팡플레이 Coupang Play", "dur": "0:44", "sec": 44, "group": "extra", "badge": "추가 영상"}, {"id": "5jkcp1i6OEI", "title": "소년시대 | 충청도 사투리 클래스", "channel": "쿠팡플레이 Coupang Play", "dur": "8:03", "sec": 483, "group": "extra", "badge": "추가 영상"}, {"id": "5ZaViTnnp2c", "title": "소년시대 | 병태의 슬릭백 챌린지", "channel": "쿠팡플레이 Coupang Play", "dur": "0:26", "sec": 26, "group": "extra", "badge": "추가 영상"}, {"id": "S4NVHJQeznw", "title": "소년시대 | 밸런스 게임 2탄", "channel": "쿠팡플레이 Coupang Play", "dur": "0:57", "sec": 57, "group": "extra", "badge": "추가 영상"}, {"id": "PAfbByIKQEE", "title": "소년시대 | 7-8화 예고편", "channel": "쿠팡플레이 Coupang Play", "dur": "0:52", "sec": 52, "group": "extra", "badge": "추가 영상"}, {"id": "UZrRQHSaCs0", "title": "소년시대 | 코멘터리 영상", "channel": "쿠팡플레이 Coupang Play", "dur": "4:28", "sec": 268, "group": "extra", "badge": "추가 영상"}, {"id": "E8uUOLZ6WOI", "title": "소년시대 | 충청도 사투리 능력 고사", "channel": "쿠팡플레이 Coupang Play", "dur": "7:32", "sec": 452, "group": "extra", "badge": "추가 영상"}, {"id": "cjKz93Qz5lo", "title": "소년시대 | 밸런스 게임 1탄 ", "channel": "쿠팡플레이 Coupang Play", "dur": "0:54", "sec": 54, "group": "extra", "badge": "추가 영상"}, {"id": "giZgDStLlWI", "title": "소년시대 | 뽀삐뽀 챌린지", "channel": "쿠팡플레이 Coupang Play", "dur": "0:31", "sec": 31, "group": "extra", "badge": "추가 영상"}, {"id": "j80-_CF9dDU", "title": "소년시대 | 5-6화 예고편", "channel": "쿠팡플레이 Coupang Play", "dur": "0:50", "sec": 50, "group": "extra", "badge": "추가 영상"}, {"id": "-VgKiK6VcjI", "title": "소년시대 | 캐릭터 영상", "channel": "쿠팡플레이 Coupang Play", "dur": "2:43", "sec": 163, "group": "extra", "badge": "추가 영상"}, {"id": "RYTEMzdcCIg", "title": "#소년시대 ｜ 같이 춰볼텨~? ｜ #ㄱㄴ챌린지 ｜ #쿠팡플레이 ｜ 쿠팡", "channel": "쿠팡플레이 Coupang Play", "dur": "0:18", "sec": 18, "group": "extra", "badge": "추가 영상"}, {"id": "-2t4Hc7HKK4", "title": "#소년시대 ｜ 다같이 추면 을매나 재밌게유~? ｜ #ㄱㄴ챌린지 ｜ #쿠팡플레이 ｜ 쿠팡", "channel": "쿠팡플레이 Coupang Play", "dur": "0:19", "sec": 19, "group": "extra", "badge": "추가 영상"}, {"id": "dmeXUJbuMww", "title": "#소년시대 ｜ 부여의 땐쓰킹 왔슈~｜ #ㄱㄴ챌린지 ｜ #쿠팡플레이 ｜ 쿠팡", "channel": "쿠팡플레이 Coupang Play", "dur": "0:19", "sec": 19, "group": "extra", "badge": "추가 영상"}, {"id": "66WNUOV8ZxA", "title": "#소년시대 ｜ 스텝 지대루 밟아볼텨~? ｜ #ㄱㄴ챌린지 ｜ #쿠팡플레이 ｜ 쿠팡", "channel": "쿠팡플레이 Coupang Play", "dur": "0:19", "sec": 19, "group": "extra", "badge": "추가 영상"}, {"id": "kwqryX7ZoDw", "title": "소년시대 | 왓츠 인 부여즈 백팩", "channel": "쿠팡플레이 Coupang Play", "dur": "4:35", "sec": 275, "group": "extra", "badge": "추가 영상"}, {"id": "8c1n_jf4ae4", "title": "소년시대 | 오프닝 시퀀스", "channel": "쿠팡플레이 Coupang Play", "dur": "0:34", "sec": 34, "group": "extra", "badge": "추가 영상"}, {"id": "0Wj_3EZuVPI", "title": "소년시대 | 3-4화 예고편", "channel": "쿠팡플레이 Coupang Play", "dur": "0:54", "sec": 54, "group": "extra", "badge": "추가 영상"}, {"id": "URitgctLN50", "title": "소년시대 | 쿠플에서 만나요", "channel": "쿠팡플레이 Coupang Play", "dur": "0:54", "sec": 54, "group": "extra", "badge": "추가 영상"}, {"id": "GQtbxgwV9y4", "title": "소년시대 | 1-2화 예고편", "channel": "쿠팡플레이 Coupang Play", "dur": "0:50", "sec": 50, "group": "extra", "badge": "추가 영상"}, {"id": "FXr3IyBaffQ", "title": "소년시대 | 2차 예고ㅣ쿠팡ㅣEN Subbed", "channel": "쿠팡플레이 Coupang Play", "dur": "1:32", "sec": 92, "group": "extra", "badge": "추가 영상"}, {"id": "rGR0YOtscNQ", "title": "소년시대 | 1차 예고ㅣ쿠팡ㅣEN Subbed", "channel": "쿠팡플레이 Coupang Play", "dur": "1:15", "sec": 75, "group": "extra", "badge": "추가 영상"}];
+const SAVE_KEY = "boyhood_autoplay_state_v1";
+
+let activeTab = "story";
+let customVideos = [];
+let autoPlayNext = true;
+let currentIdx = 0;
+let player = null;
+let ready = false;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s.tab === "extra" || s.tab === "story") activeTab = s.tab;
+    if (typeof s.auto === "boolean") autoPlayNext = s.auto;
+    if (Array.isArray(s.custom)) customVideos = s.custom;
+    if (typeof s.idx === "number" && s.idx >= 0) currentIdx = s.idx;
+  } catch (e) {}
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      tab: activeTab,
+      auto: autoPlayNext,
+      idx: currentIdx,
+      custom: customVideos
+    }));
+  } catch (e) {}
+}
+
+function getList() {
+  return activeTab === "story" ? [...STORY_VIDEOS, ...customVideos] : EXTRA_VIDEOS;
+}
+
+function setStatus(msg, isErr) {
+  const el = document.getElementById("statusBar");
+  el.textContent = msg;
+  el.className = "status-bar" + (isErr ? " err" : "");
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+}
+
+function renderList() {
+  const list = getList();
+  const box = document.getElementById("playlist");
+  box.innerHTML = "";
+  list.forEach((v, i) => {
+    const row = document.createElement("div");
+    row.className = "item" + (i === currentIdx ? " current" : "");
+    row.innerHTML = `
+      <div class="num">${i + 1}</div>
+      <div class="info">
+        <div class="ititle">${escapeHtml(v.title)}</div>
+        <div class="imeta">${escapeHtml(v.badge || "영상")} · ${escapeHtml(v.dur || "")} · ${escapeHtml(v.channel || "")}</div>
+      </div>`;
+    row.onclick = () => playAt(i);
+    box.appendChild(row);
+    if (i === currentIdx) {
+      setTimeout(() => row.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+    }
+  });
+  document.getElementById("progressText").textContent = `${Math.min(currentIdx + 1, list.length)} / ${list.length}`;
+  document.getElementById("tabStory").className = "tab" + (activeTab === "story" ? " active" : "");
+  document.getElementById("tabExtra").className = "tab" + (activeTab === "extra" ? " active" : "");
+  document.getElementById("btnAuto").className = autoPlayNext ? "active" : "";
+  document.getElementById("btnAuto").textContent = "자동 연속 재생: " + (autoPlayNext ? "켜짐" : "꺼짐");
+}
+
+function updateNow(v) {
+  if (!v) return;
+  document.getElementById("nowBadge").textContent = v.badge || "재생 중";
+  document.getElementById("nowTitle").textContent = v.title;
+  document.getElementById("nowMeta").textContent = `${v.channel || ""} · 길이 ${v.dur || "-"}`;
+}
+
+function playAt(idx) {
+  const list = getList();
+  if (!list.length) return;
+  if (idx < 0) idx = 0;
+  if (idx >= list.length) {
+    setStatus("마지막 영상까지 모두 재생했어요.");
+    return;
+  }
+  currentIdx = idx;
+  const v = list[currentIdx];
+  updateNow(v);
+  renderList();
+  saveState();
+  if (ready && player && player.loadVideoById) {
+    player.loadVideoById(v.id);
+    setStatus(`재생 중 (${currentIdx + 1}/${list.length}): 끝나면 다음 편으로 자동 이동합니다.`);
+  }
+}
+
+function extractVideoId(input) {
+  const s = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+loadState();
+renderList();
+const initList = getList();
+if (currentIdx >= initList.length) currentIdx = 0;
+updateNow(initList[currentIdx]);
+
+const tag = document.createElement("script");
+tag.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(tag);
+
+window.onYouTubeIframeAPIReady = function() {
+  const v = getList()[currentIdx];
+  player = new YT.Player("player", {
+    videoId: v ? v.id : "",
+    playerVars: {
+      autoplay: 0,
+      playsinline: 1,
+      rel: 0,
+      modestbranding: 1
+    },
+    events: {
+      onReady: () => {
+        ready = true;
+        setStatus("준비 완료! 화면의 재생 버튼을 누르면 끝까지 자동으로 이어집니다.");
+      },
+      onStateChange: (e) => {
+        if (e.data === YT.PlayerState.ENDED && autoPlayNext) {
+          const list = getList();
+          if (currentIdx + 1 < list.length) {
+            playAt(currentIdx + 1);
+          } else {
+            setStatus("모든 영상을 끝까지 다 보셨어요!");
+          }
+        }
+      },
+      onError: () => {
+        if (autoPlayNext) {
+          setStatus("이 영상은 외부 재생이 막혀 있어 2초 뒤 다음 편으로 자동 이동합니다.", true);
+          setTimeout(() => playAt(currentIdx + 1), 2000);
+        } else {
+          setStatus("이 영상은 외부 재생이 막혀 있어요. 아래 유튜브에서 열기 버튼으로 보세요.", true);
+        }
+      }
+    }
+  });
+};
+
+document.getElementById("btnPrev").onclick = () => playAt(currentIdx - 1);
+document.getElementById("btnNext").onclick = () => playAt(currentIdx + 1);
+document.getElementById("btnAuto").onclick = () => {
+  autoPlayNext = !autoPlayNext;
+  renderList();
+  saveState();
+};
+document.getElementById("btnYtLink").onclick = () => {
+  const v = getList()[currentIdx];
+  if (v) window.open("https://www.youtube.com/watch?v=" + v.id, "_blank");
+};
+document.getElementById("tabStory").onclick = () => {
+  activeTab = "story";
+  currentIdx = 0;
+  playAt(0);
+};
+document.getElementById("tabExtra").onclick = () => {
+  activeTab = "extra";
+  currentIdx = 0;
+  playAt(0);
+};
+document.getElementById("btnAdd").onclick = () => {
+  const inp = document.getElementById("addInput");
+  const vid = extractVideoId(inp.value);
+  if (!vid) {
+    setStatus("유튜브 영상 주소나 11자리 영상 ID를 입력해 주세요.", true);
+    return;
+  }
+  customVideos.push({ id: vid, title: "직접 추가한 영상 (" + vid + ")", channel: "YouTube", dur: "-", badge: "사용자 추가" });
+  inp.value = "";
+  activeTab = "story";
+  saveState();
+  renderList();
+  setStatus("목록 맨 아래에 추가했어요. 순서대로 자동 재생됩니다.");
+};
+</script>
+</body>
+</html>
