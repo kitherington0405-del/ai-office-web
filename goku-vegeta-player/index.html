@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>손오공 vs 베지터 · 스토리 자동 연속 재생기</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #181c24;
+    --panel-2: #222834;
+    --text: #f3f5f8;
+    --muted: #9aa4b2;
+    --accent: #f97316;
+    --accent-2: #ea580c;
+    --border: #2c3342;
+    --danger: #f87171;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+  }
+  header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  header h1 { margin: 0; font-size: 20px; font-weight: 700; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .layout {
+    max-width: 1280px;
+    margin: 0 auto;
+    padding: 16px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .player-card, .list-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  .video-wrap {
+    position: relative;
+    width: 100%;
+    padding-top: 56.25%;
+    background: #000;
+  }
+  #player {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .now-playing {
+    padding: 14px 16px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .now-badge {
+    display: inline-block;
+    background: rgba(249,115,22,0.18);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+  }
+  .now-title { margin: 0; font-size: 18px; font-weight: 700; }
+  .now-why { margin-top: 6px; font-size: 13px; color: #fed7aa; }
+  .now-meta { margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .controls {
+    padding: 12px 16px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    color: var(--text);
+    padding: 10px 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    min-height: 44px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+  button.active { background: rgba(249,115,22,0.2); border-color: var(--accent); color: var(--accent); }
+  .status-bar { padding: 0 16px 14px; font-size: 13px; color: var(--muted); }
+  .status-bar.err { color: var(--danger); }
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab {
+    flex: 1;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 12px 8px;
+    font-size: 13px;
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    background: rgba(249,115,22,0.08);
+  }
+  .playlist { max-height: 560px; overflow-y: auto; padding: 8px; }
+  .item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 12px;
+    border-radius: 10px;
+    cursor: pointer;
+    border: 1px solid transparent;
+    margin-bottom: 4px;
+  }
+  .item:hover { background: var(--panel-2); }
+  .item.current { background: rgba(249,115,22,0.14); border-color: var(--accent); }
+  .item .num { min-width: 24px; font-size: 13px; font-weight: 700; color: var(--muted); padding-top: 2px; }
+  .item.current .num { color: var(--accent); }
+  .item .info { flex: 1; min-width: 0; }
+  .item .ibadge { font-size: 11px; color: var(--accent); font-weight: 700; margin-bottom: 2px; }
+  .item .ititle { font-size: 14px; font-weight: 600; color: var(--text); word-break: keep-all; }
+  .item .iwhy { margin-top: 3px; font-size: 12px; color: #cbd5e1; word-break: keep-all; }
+  .item .imeta { margin-top: 3px; font-size: 11px; color: var(--muted); }
+  .add-box { border-top: 1px solid var(--border); padding: 12px; display: flex; gap: 8px; }
+  .add-box input {
+    flex: 1;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+  }
+  .note { max-width: 1280px; margin: 0 auto 24px; padding: 0 16px; color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>손오공 vs 베지터 · 스토리 자동 연속 재생기</h1>
+    <div class="sub">보는 사람 기준으로 기승전결(라데츠 → 사이어인 → 마인 베지터 → 울트라 에고) 순서대로 묶었습니다</div>
+  </div>
+  <div class="sub" id="progressText">1 / 11</div>
+</header>
+
+<main class="layout">
+  <section class="player-card">
+    <div class="video-wrap">
+      <div id="player"></div>
+    </div>
+    <div class="now-playing">
+      <span class="now-badge" id="nowBadge">준비 중</span>
+      <h2 class="now-title" id="nowTitle">재생 버튼을 누르면 이야기 순서대로 연속 재생됩니다</h2>
+      <div class="now-why" id="nowWhy"></div>
+      <div class="now-meta" id="nowMeta"></div>
+    </div>
+    <div class="controls">
+      <button class="primary" id="btnPrev">이전 장</button>
+      <button class="primary" id="btnNext">다음 장</button>
+      <button id="btnAuto" class="active">자동 연속 재생: 켜짐</button>
+      <button id="btnYtLink">유튜브에서 열기</button>
+    </div>
+    <div class="status-bar" id="statusBar">안내: 첫 화면의 재생 버튼만 한 번 눌러 주시면, 한 편이 끝날 때마다 다음 장으로 자동 이동합니다.</div>
+  </section>
+
+  <aside class="list-card">
+    <div class="tabs">
+      <button class="tab active" id="tabStory">AI 실사 스토리 (11장)</button>
+      <button class="tab" id="tabExtra">원작 한국어 정주행 (13부)</button>
+    </div>
+    <div class="playlist" id="playlist"></div>
+    <div class="add-box">
+      <input type="text" id="addInput" placeholder="추가할 유튜브 주소나 ID 붙여넣기" />
+      <button id="btnAdd">추가</button>
+    </div>
+  </aside>
+</main>
+
+<div class="note">
+  보안 안내: 유튜브 정책상 컴퓨터 내 파일(file://)이나 채팅 미리보기 화면에서는 외부 재생이 막힐 수 있습니다. 이 경우 정식 https:// 웹 주소로 올리거나, 각 항목의 [유튜브에서 열기] 버튼으로 바로 재생하실 수 있습니다.
+</div>
+
+<script>
+const STORY_VIDEOS = [{"id": "XamQojJUIcg", "title": "사이어인 편 1화: 라데츠의 지구 도착 (AI 실사 단편)", "orig": "Dragon Ball Z: Saiyan Saga – Raditz Arrives | AI Live-Action Fan Film (2026) – Ep. 1", "channel": "Trilerin", "dur": "12:25", "sec": 745, "badge": "1장 · 서막", "why": "손오공이 사이어인임을 알게 되고 베지터가 지구로 오게 되는 출발점"}, {"id": "Mt2dcMaIOg8", "title": "사이어인 침공: 알 수 없는 형제 (21분 장편 팬필름)", "orig": "DRAGON BALL Z: SAIYAN INVASION — Chapter 1: The Unknown Brother | Live Action Fan Film", "channel": "AnimeConceptMovieS", "dur": "21:51", "sec": 1311, "badge": "2장 · 침공", "why": "라데츠와 사이어인 전사들의 위협이 본격화되는 본편 흐름"}, {"id": "6DAKigg3GWw", "title": "심판의 날: 손오공 vs 베지터 실사 결전 (AI 팬필름)", "orig": "Judgment Day | Goku vs Vegeta Live Action Cinematic Battle (AI Fan Film)", "channel": "RealAnimeX", "dur": "3:52", "sec": 232, "badge": "3장 · 격돌", "why": "두 라이벌의 첫 대결을 영화처럼 담아낸 핵심 클라이맥스"}, {"id": "MywdHFMv6wo", "title": "손오공 vs 베지터 AI 시네마틱 배틀 (Sora 2)", "orig": "Goku vs Vegeta – AI-Powered Battle | Sora 2", "channel": "PrettyBoiZaZa", "dur": "3:57", "sec": 237, "badge": "3-2장 · 혈투", "why": "앞선 결전의 박진감을 한 번 더 이어가는 액션 시퀀스"}, {"id": "eGzAuoBlktM", "title": "나메크성: 손오공 vs 프리저 실사 짧은 컷", "orig": "Goku vs Frieza in Live Action 🔥 | Dragon Ball Z AI Fan Film", "channel": "Tony Doesn't Draw", "dur": "0:45", "sec": 45, "badge": "4장 · 프리저", "why": "베지터 이후 더 거대한 적으로 넘어가는 다리 역할"}, {"id": "1AoRrARTtoo", "title": "무도회 재회: 손오공 vs 베지터 (8분 팬무비)", "orig": "Dragon Ball Z | Goku vs Vegeta Budokai Tournament | AI Live-Action Fan Movie", "channel": "Trilerin", "dur": "8:15", "sec": 495, "badge": "5장 · 재대결", "why": "시간이 흘러 다시 맞붙는 두 사람의 숙명적 대결"}, {"id": "scQOQeBdkLc", "title": "손오공 vs 마인 베지터 시네마틱 단편 (AI)", "orig": "GOKU VS MAJIN VEGETA| Cinematic Short Film (AI)", "channel": "Especial Fusion", "dur": "2:43", "sec": 163, "badge": "6장 · 마인", "why": "자존심을 걸고 어둠을 택한 베지터와 오공의 감정선"}, {"id": "MC10iW-OeDY", "title": "전설의 초사이어인 각성: 베지터 vs 브로리 (5분)", "orig": "The Legendary Super Saiyan Awakens Ep. 1: Vegeta vs Broly | Dragon Ball Live Action", "channel": "RealAnimeX", "dur": "5:45", "sec": 345, "badge": "7장 · 브로리", "why": "극장판급 새 강자 브로리와 베지터의 정면 충돌"}, {"id": "SYJ2yFCybE4", "title": "브로리 vs 프리저 실사 대결 (AI 팬필름)", "orig": "Broly vs Frieza: Dragon Ball Live - Action (AI Fan Film)", "channel": "RealAnimeX", "dur": "2:30", "sec": 150, "badge": "7-2장 · 난전", "why": "슈퍼 시대로 넘어가는 스케일 확장 파트"}, {"id": "0yJ6LGlnOeA", "title": "베지터 울트라 에고 최초 각성 (AI 실사 5분)", "orig": "Dragon Ball Super : Vegeta Unleashes Ultra Ego For The First Time | AI Live Action ", "channel": "Lumbung AI", "dur": "5:32", "sec": 332, "badge": "8장 · 최신 각성", "why": "원작 최신 전개에서 베지터만의 독자 경지에 도달하는 명장면"}, {"id": "PMp71WwrOfY", "title": "드래곤볼 슈퍼: 베지터 vs 그래놀라 (AI 실사)", "orig": "Dragon Ball Super : Vegeta vs Granola | AI Live Action", "channel": "Lumbung AI", "dur": "3:50", "sec": 230, "badge": "9장 · 에필로그", "why": "울트라 에고 각성 이후 이어지는 마지막 결투 흐름"}];
+const EXTRA_VIDEOS = [{"id": "kJenv3SbTbo", "title": "드래곤볼Z 사이어인편 몰아보기: 지구의 운명을 건 전투", "orig": "드래곤볼Z 사이어인편 몰아보기 | 지구의 운명을 건 전투", "channel": "호야리뷰", "dur": "1:12:44", "sec": 4364, "badge": "1부 · 사이어인", "why": "라데츠부터 베지터 도착까지 전체 맥락을 한 번에 잡는 입문 요약"}, {"id": "jurB-pRVLVk", "title": "드디어 격돌하는 손오공과 베지터 · 계왕권 4배와 오자루 변신", "orig": "드디어 격돌하는 손오공과 베지터 ! 오공의 계왕권 4배 ! 오자루로 변신하는 베지터 | 사이어인편 몰아보기 4회 | 드래곤볼Z 요약", "channel": "워블비디오", "dur": "8:27", "sec": 507, "badge": "2부 · 격돌", "why": "초반 최대 명장면을 흐름 그대로 이어 보는 구간"}, {"id": "uigGdN17Ak8", "title": "4배 계왕권 손오공 vs 베지터 최초 격돌", "orig": "드래곤볼z 명장면 4배 계왕권 손오공 vs 베지터 최초 격돌", "channel": "애니모음", "dur": "3:32", "sec": 212, "badge": "2-2부 · 하이라이트", "why": "에네르기파와 갤릭포가 정면으로 맞부딪히는 순간"}, {"id": "sJpnMWb8Wr0", "title": "계왕권 4배 손오공에게 밀리는 베지터 명장면", "orig": "[드래곤볼Z 명장면] 계왕권 4배 손오공에게 완전히 압도당하는 베지터 ㅋㅋㅋ", "channel": "DRAGON STORY", "dur": "2:17", "sec": 137, "badge": "2-3부 · 반전", "why": "엘리트 전사 베지터의 자존심이 처음 흔들리는 감정선"}, {"id": "YUeyH6GkezU", "title": "베지터 vs 자봉 1차전 (나메크성 편)", "orig": "드래곤볼z 명장면 베지터 vs 자봉 1차전", "channel": "애니모음", "dur": "6:59", "sec": 419, "badge": "3부 · 나메크성", "why": "적으로만 보였던 베지터의 생존과 성장 서사"}, {"id": "G8P2QMMJXkQ", "title": "손오공 초사이어인 최초 변신 명장면", "orig": "[드래곤볼Z 명장면] 손오공 초사이어인 변신", "channel": "kang youngming (maru)", "dur": "3:27", "sec": 207, "badge": "4부 · 각성", "why": "드래곤볼 역사상 가장 상징적인 순간"}, {"id": "jyEV-jqBRAo", "title": "초사이어인 손오공 vs 프리저 (37분 풀 흐름)", "orig": "초사이어인 손오공 vs 프리저 - 드래곤볼 명장면", "channel": "방앗간 비둘기", "dur": "36:59", "sec": 2219, "badge": "4-2부 · 결전", "why": "나메크성 최후의 대결까지 끊김 없이 정주행"}, {"id": "76rEFrRWiP8", "title": "인조인간 19호와 싸움 중 손오공 심장 발작", "orig": "19호와 싸움 도중 손오공은 심장이 급격히 안 좋아집니다! 드래곤볼 Z 명장면", "channel": "Dragonball Video Clip", "dur": "9:51", "sec": 591, "badge": "5부 · 인조인간", "why": "베지터의 위상이 바뀌기 시작하는 전환점"}, {"id": "P_MCfcGJnow", "title": "손오공과 베지터 초사이어인2 변신 장면", "orig": "드래곤볼z전사손오공 베지터 초2변신장면", "channel": "명장면애니", "dur": "1:06", "sec": 66, "badge": "6부 · 초2 변신", "why": "마인 부우 편 숙명의 재대결 직전 빌드업"}, {"id": "F6hQS8W8cpk", "title": "한번에 보는 손오공 vs 마인 베지터 (8분 요약)", "orig": "드래곤볼] 한번에 보는 손오공 vs 마인베지터", "channel": "Aithe hevil", "dur": "8:44", "sec": 524, "badge": "7부 · 마인 베지터", "why": "둘의 감정과 자존심이 폭발하는 최고의 명승부"}, {"id": "7o-APSKa4Z0", "title": "베지터 최고의 명장면: 오공과의 전투 중 절규", "orig": "베지터 최고의 명장면 오공과의 전투 중 절규 #드래곤볼", "channel": "혹성 베지터 TV", "dur": "1:00", "sec": 60, "badge": "7-2부 · 절규", "why": "왜 베지터가 손오공을 쫓아왔는지 이해되는 핵심 독백"}, {"id": "XAD0hCOn5so", "title": "드래곤볼 Z 베지터의 최후 자폭 (국내판 Full HD)", "orig": "드래곤볼 Z 베지터의 자폭 국내판 Full HD", "channel": "드래곤볼매니아 Season2", "dur": "2:36", "sec": 156, "badge": "8부 · 희생", "why": "라이벌에서 가족을 지키는 아버지로 바뀌는 클라이맥스"}, {"id": "Z1RaFr3GiFg", "title": "가족들과 다시 만난 손오공과 베지터 (더빙)", "orig": "드래곤볼Z 명장면-가족들과 다시 만난 손오공과 베지터(더빙)", "channel": "AmericanBadAss", "dur": "1:43", "sec": 103, "badge": "9부 · 마무리", "why": "치열했던 싸움을 따뜻하게 닫아 주는 엔딩"}];
+const SAVE_KEY = "goku_vegeta_story_state_v1";
+
+let activeTab = "story";
+let customVideos = [];
+let autoPlayNext = true;
+let currentIdx = 0;
+let player = null;
+let ready = false;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (s.tab === "extra" || s.tab === "story") activeTab = s.tab;
+    if (typeof s.auto === "boolean") autoPlayNext = s.auto;
+    if (Array.isArray(s.custom)) customVideos = s.custom;
+    if (typeof s.idx === "number" && s.idx >= 0) currentIdx = s.idx;
+  } catch (e) {}
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      tab: activeTab,
+      auto: autoPlayNext,
+      idx: currentIdx,
+      custom: customVideos
+    }));
+  } catch (e) {}
+}
+
+function getList() {
+  return activeTab === "story" ? [...STORY_VIDEOS, ...customVideos] : EXTRA_VIDEOS;
+}
+
+function setStatus(msg, isErr) {
+  const el = document.getElementById("statusBar");
+  el.textContent = msg;
+  el.className = "status-bar" + (isErr ? " err" : "");
+}
+
+function escapeHtml(s) {
+  return String(s || "").replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+}
+
+function renderList() {
+  const list = getList();
+  const box = document.getElementById("playlist");
+  box.innerHTML = "";
+  list.forEach((v, i) => {
+    const row = document.createElement("div");
+    row.className = "item" + (i === currentIdx ? " current" : "");
+    row.innerHTML = `
+      <div class="num">${i + 1}</div>
+      <div class="info">
+        <div class="ibadge">${escapeHtml(v.badge || "영상")} · ${escapeHtml(v.dur || "")}</div>
+        <div class="ititle">${escapeHtml(v.title)}</div>
+        ${v.why ? `<div class="iwhy">${escapeHtml(v.why)}</div>` : ""}
+        <div class="imeta">${escapeHtml(v.channel || "")}</div>
+      </div>`;
+    row.onclick = () => playAt(i);
+    box.appendChild(row);
+    if (i === currentIdx) {
+      setTimeout(() => row.scrollIntoView({ block: "nearest", behavior: "smooth" }), 50);
+    }
+  });
+  document.getElementById("progressText").textContent = `${Math.min(currentIdx + 1, list.length)} / ${list.length}`;
+  document.getElementById("tabStory").className = "tab" + (activeTab === "story" ? " active" : "");
+  document.getElementById("tabExtra").className = "tab" + (activeTab === "extra" ? " active" : "");
+  document.getElementById("btnAuto").className = autoPlayNext ? "active" : "";
+  document.getElementById("btnAuto").textContent = "자동 연속 재생: " + (autoPlayNext ? "켜짐" : "꺼짐");
+}
+
+function updateNow(v) {
+  if (!v) return;
+  document.getElementById("nowBadge").textContent = v.badge || "재생 중";
+  document.getElementById("nowTitle").textContent = v.title;
+  document.getElementById("nowWhy").textContent = v.why || "";
+  document.getElementById("nowMeta").textContent = `${v.channel || ""} · 길이 ${v.dur || "-"}`;
+}
+
+function playAt(idx) {
+  const list = getList();
+  if (!list.length) return;
+  if (idx < 0) idx = 0;
+  if (idx >= list.length) {
+    setStatus("마지막 장까지 모두 보셨습니다.");
+    return;
+  }
+  currentIdx = idx;
+  const v = list[currentIdx];
+  updateNow(v);
+  renderList();
+  saveState();
+  if (ready && player && player.loadVideoById) {
+    player.loadVideoById(v.id);
+    setStatus(`재생 중 (${currentIdx + 1}/${list.length}): 끝나면 다음 장으로 자동 이동합니다.`);
+  }
+}
+
+function extractVideoId(input) {
+  const s = input.trim();
+  if (/^[a-zA-Z0-9_-]{11}$/.test(s)) return s;
+  const m = s.match(/(?:v=|youtu\.be\/|shorts\/|embed\/)([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+loadState();
+renderList();
+const initList = getList();
+if (currentIdx >= initList.length) currentIdx = 0;
+updateNow(initList[currentIdx]);
+
+const tag = document.createElement("script");
+tag.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(tag);
+
+window.onYouTubeIframeAPIReady = function() {
+  const v = getList()[currentIdx];
+  player = new YT.Player("player", {
+    videoId: v ? v.id : "",
+    playerVars: {
+      autoplay: 0,
+      playsinline: 1,
+      rel: 0,
+      modestbranding: 1
+    },
+    events: {
+      onReady: () => {
+        ready = true;
+        setStatus("준비 완료. 첫 영상만 재생을 누르면 끝까지 자동으로 이어집니다.");
+      },
+      onStateChange: (e) => {
+        if (e.data === YT.PlayerState.ENDED && autoPlayNext) {
+          const list = getList();
+          if (currentIdx + 1 < list.length) {
+            playAt(currentIdx + 1);
+          } else {
+            setStatus("이야기 끝까지 모두 감상하셨습니다.");
+          }
+        }
+      },
+      onError: () => {
+        if (autoPlayNext) {
+          setStatus("이 영상은 외부 재생이 막혀 있어 2초 뒤 다음 장으로 자동 이동합니다.", true);
+          setTimeout(() => playAt(currentIdx + 1), 2000);
+        } else {
+          setStatus("이 영상은 외부 재생이 막혀 있습니다. 아래 유튜브에서 열기 버튼을 눌러 주세요.", true);
+        }
+      }
+    }
+  });
+};
+
+document.getElementById("btnPrev").onclick = () => playAt(currentIdx - 1);
+document.getElementById("btnNext").onclick = () => playAt(currentIdx + 1);
+document.getElementById("btnAuto").onclick = () => {
+  autoPlayNext = !autoPlayNext;
+  renderList();
+  saveState();
+};
+document.getElementById("btnYtLink").onclick = () => {
+  const v = getList()[currentIdx];
+  if (v) window.open("https://www.youtube.com/watch?v=" + v.id, "_blank");
+};
+document.getElementById("tabStory").onclick = () => {
+  activeTab = "story";
+  currentIdx = 0;
+  playAt(0);
+};
+document.getElementById("tabExtra").onclick = () => {
+  activeTab = "extra";
+  currentIdx = 0;
+  playAt(0);
+};
+document.getElementById("btnAdd").onclick = () => {
+  const inp = document.getElementById("addInput");
+  const vid = extractVideoId(inp.value);
+  if (!vid) {
+    setStatus("유튜브 영상 주소나 11자리 영상 ID를 입력해 주세요.", true);
+    return;
+  }
+  customVideos.push({ id: vid, title: "직접 추가한 영상 (" + vid + ")", channel: "YouTube", dur: "-", badge: "사용자 추가", why: "직접 이어 붙인 영상" });
+  inp.value = "";
+  activeTab = "story";
+  saveState();
+  renderList();
+  setStatus("목록 맨 아래에 추가했습니다. 순서대로 자동 재생됩니다.");
+};
+</script>
+</body>
+</html>
