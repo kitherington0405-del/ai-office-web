@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#120d10" />
+<title>🕯️ 도깨비 · 1화~16화 하이라이트 자동 연속 재생기</title>
+<style>
+  :root {
+    --bg: #100c0f;
+    --panel: #1b1519;
+    --panel-2: #2a2026;
+    --text: #f6efe4;
+    --muted: #b4a79b;
+    --accent: #efbf6b;
+    --accent-2: #c98b2e;
+    --border: #3b2c32;
+    --burgundy: #8e2f3c;
+    --danger: #f87171;
+    --ok: #86efac;
+    --pink: #f4a3bd;
+    --sky: #8fd0f5;
+    --violet: #cdbdfc;
+    --orange: #f6a56b;
+    --blue: #9db9ff;
+  }
+  * { box-sizing: border-box; }
+  html, body { max-width: 100%; overflow-x: hidden; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    background:
+      radial-gradient(1100px 520px at 50% -220px, rgba(142, 47, 60, 0.42), transparent 70%),
+      radial-gradient(700px 320px at 100% 0%, rgba(239, 191, 107, 0.10), transparent 70%),
+      var(--bg);
+    color: var(--text);
+    line-height: 1.45;
+    -webkit-text-size-adjust: 100%;
+  }
+  a { color: var(--accent); }
+  header {
+    padding: 12px 20px 12px;
+    border-bottom: 1px solid var(--border);
+    border-top: 3px solid var(--accent-2);
+    background: linear-gradient(180deg, #251a1e 0%, #1b1519 100%);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px;
+  }
+  header .hleft { min-width: 0; flex: 1 1 240px; }
+  .back {
+    display: inline-block; font-size: 12.5px; font-weight: 700; color: var(--accent);
+    text-decoration: none; border: 1px solid rgba(239, 191, 107, 0.4); border-radius: 999px;
+    padding: 4px 10px; margin-bottom: 6px; background: rgba(239, 191, 107, 0.08);
+  }
+  .back:hover { background: rgba(239, 191, 107, 0.18); }
+  header h1 { margin: 0; font-size: clamp(16px, 2.2vw, 20px); font-weight: 800; letter-spacing: -0.3px; word-break: keep-all; }
+  header .sub { color: var(--muted); font-size: 12.5px; margin-top: 3px; word-break: keep-all; }
+  .progress-pill {
+    font-size: 13px; font-weight: 700; color: var(--accent);
+    background: rgba(239, 191, 107, 0.12); border: 1px solid rgba(239, 191, 107, 0.35);
+    padding: 6px 12px; border-radius: 999px; white-space: nowrap;
+  }
+
+  /* ── 회차 바로가기 스트립 ── */
+  .ep-strip {
+    max-width: 1280px; margin: 0 auto; padding: 10px 16px 0;
+    display: flex; flex-wrap: wrap; gap: 5px;
+  }
+  .ep-chip {
+    font-family: inherit; font-size: 12px; font-weight: 800; line-height: 1;
+    min-height: 30px; padding: 6px 8px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    display: inline-flex; align-items: center; gap: 3px; white-space: nowrap;
+  }
+  .ep-chip .plus { font-size: 10px; font-weight: 700; color: var(--muted); }
+  .ep-chip:hover { border-color: var(--accent); }
+  .ep-chip.current { border-color: var(--accent); background: rgba(239, 191, 107, 0.2); color: var(--accent); }
+  .ep-chip.current .plus { color: #f6e3b4; }
+  .ep-chip.finale { color: var(--orange); }
+
+  .layout {
+    max-width: 1280px; margin: 0 auto; padding: 10px 16px 0;
+    display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(300px, 1fr); gap: 14px;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); padding: 10px 10px 0; }
+    header { padding: 10px 12px; }
+    .ep-strip { padding: 8px 10px 0; }
+  }
+  .player-card, .list-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; min-width: 0;
+  }
+  .player-card { box-shadow: 0 0 0 1px rgba(142, 47, 60, 0.25), 0 14px 34px rgba(0, 0, 0, 0.35); }
+  .video-wrap { position: relative; width: 100%; padding-top: 56.25%; background: #000; }
+  #player { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+  .now-playing { padding: 12px 16px 10px; border-bottom: 1px solid var(--border); }
+  .now-badge {
+    display: inline-block; background: rgba(239, 191, 107, 0.16); color: var(--accent);
+    font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 999px;
+  }
+  .now-tag {
+    display: inline-block; font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+    margin-left: 5px; border: 1px solid currentColor; background: rgba(255,255,255,0.03);
+  }
+  .now-tag[hidden] { display: none; }
+  .now-pos { font-size: 12px; color: var(--muted); margin-left: 6px; }
+  .now-title { margin: 7px 0 0; font-size: clamp(16px, 2.4vw, 19px); font-weight: 800; word-break: keep-all; }
+  .now-why { margin-top: 6px; font-size: 13.5px; color: #f3e2bc; word-break: keep-all; }
+  .now-meta { margin-top: 5px; font-size: 12px; color: var(--muted); word-break: keep-all; }
+
+  .controls { padding: 10px 16px 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button {
+    font-family: inherit; font-size: 14px; font-weight: 700;
+    border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+    padding: 10px 13px; border-radius: 10px; cursor: pointer; min-height: 44px;
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent-2); border-color: var(--accent-2); color: #1c1206; }
+  button.primary:hover { background: var(--accent); border-color: var(--accent); }
+  button.active { background: rgba(239, 191, 107, 0.18); border-color: var(--accent); color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: default; }
+  .status-bar { padding: 0 16px 14px; font-size: 12.5px; color: var(--muted); word-break: keep-all; }
+  .status-bar.err { color: var(--danger); }
+  .status-bar.ok { color: var(--ok); }
+
+  .tabs { display: flex; border-bottom: 1px solid var(--border); }
+  .tab {
+    flex: 1 1 0; min-width: 0; border: none; border-radius: 0; background: transparent; color: var(--muted);
+    padding: 12px 4px; font-size: 13px; font-weight: 800; border-bottom: 2px solid transparent; min-height: 48px;
+  }
+  .tab .tab-no {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: 50%; font-size: 11px;
+    background: var(--panel-2); color: var(--muted); margin-right: 2px;
+  }
+  .tab .tab-cnt { font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: rgba(239, 191, 107, 0.08); }
+  .tab.active .tab-no { background: var(--accent); color: #1c1206; }
+  .series-head { padding: 10px 14px 8px; border-bottom: 1px solid var(--border); }
+  .series-head .sh-title { font-size: 13px; font-weight: 800; color: var(--text); }
+  .series-head .sh-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; word-break: keep-all; }
+
+  .playlist { max-height: 620px; overflow-y: auto; padding: 8px; }
+  .sec-label {
+    font-size: 12.5px; font-weight: 800; color: #f3e2bc; padding: 10px 8px 6px; margin-top: 4px;
+    border-top: 1px dashed var(--border); word-break: keep-all;
+  }
+  .sec-label:first-child { border-top: none; margin-top: 0; }
+  .item {
+    display: flex; gap: 8px; align-items: flex-start; padding: 9px 10px;
+    border-radius: 10px; cursor: pointer; border: 1px solid transparent; margin-bottom: 4px;
+  }
+  .item:hover { background: var(--panel-2); }
+  .item.current { background: rgba(142, 47, 60, 0.26); border-color: var(--accent); }
+  .item .num { min-width: 20px; font-size: 13px; font-weight: 800; color: var(--muted); padding-top: 3px; }
+  .item.current .num { color: var(--accent); }
+  .item .info { flex: 1; min-width: 0; }
+  .ibadges { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-bottom: 3px; }
+  .ep-badge {
+    font-size: 11px; font-weight: 800; color: var(--accent);
+    background: rgba(239, 191, 107, 0.16); border: 1px solid rgba(239, 191, 107, 0.4);
+    padding: 2px 7px; border-radius: 6px; white-space: nowrap;
+  }
+  .tag { font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .idur { font-size: 10.5px; color: var(--muted); font-weight: 700; }
+  .t-seollem { color: var(--pink); }
+  .t-bromance { color: var(--sky); }
+  .t-useum { color: var(--accent); }
+  .t-myeongdaesa { color: var(--violet); }
+  .t-nunmul { color: var(--blue); }
+  .t-ending { color: var(--orange); }
+  .ititle { font-size: 14px; font-weight: 700; color: var(--text); word-break: keep-all; overflow-wrap: anywhere; }
+  .iwhy { margin-top: 3px; font-size: 12px; color: #d3c8bb; word-break: keep-all; overflow-wrap: anywhere; }
+  .imeta { margin-top: 4px; font-size: 11px; color: var(--muted); word-break: keep-all; }
+
+  .note { max-width: 1280px; margin: 14px auto 26px; padding: 0 16px; color: var(--muted); font-size: 12px; }
+  .note .box { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+  .note b { color: #e6dccd; }
+  .note ul { margin: 6px 0 0; padding-left: 18px; }
+  .note li { margin: 3px 0; word-break: keep-all; }
+  @media (max-width: 640px) {
+    .playlist { max-height: none; }
+    .controls button { flex: 1 1 auto; }
+    .now-position { display: block; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="hleft">
+    <a class="back" href="../">← AI 비서실 홈</a>
+    <h1>🕯️ 《쓸쓸하고 찬란하神 - 도깨비》 1화~16화 하이라이트 정주행</h1>
+    <div class="sub">tvN DRAMA 공식 클립 · 총 32편 · 약 1시간 26분 3초 · 1화 → 최종회 순서 자동 연속 재생</div>
+  </div>
+  <div class="progress-pill" id="progressText">1화 · 1 / 16</div>
+</header>
+
+<nav class="ep-strip" id="epStrip" aria-label="회차 바로가기"></nav>
+
+<main class="layout">
+  <section class="player-card">
+    <div class="video-wrap">
+      <div id="player"></div>
+    </div>
+    <div class="now-playing">
+      <span class="now-badge" id="nowBadge">준비 중</span><span class="now-tag" id="nowTag" hidden></span><span class="now-tag" id="nowTag2" hidden></span><span class="now-pos" id="nowPos"></span>
+      <h2 class="now-title" id="nowTitle">재생 버튼을 누르면 1화부터 차례대로 이어집니다</h2>
+      <div class="now-why" id="nowWhy"></div>
+      <div class="now-meta" id="nowMeta"></div>
+    </div>
+    <div class="controls">
+      <button class="primary" id="btnPlay">▶ 재생</button>
+      <button id="btnPrev">⏮ 이전 장</button>
+      <button id="btnNext">다음 장 ⏭</button>
+      <button id="btnAuto" class="active">자동 연속 재생: 켜짐</button>
+      <button id="btnYtLink">유튜브에서 열기</button>
+      <button id="btnReset" title="1화 첫 장면부터 다시 시작">처음부터</button>
+    </div>
+    <div class="status-bar" id="statusBar">안내: ▶ 재생 버튼을 한 번 누르면 한 편이 끝날 때마다 다음 편으로 자동으로 넘어갑니다. (탭이 끝나면 다음 탭도 이어서 재생)</div>
+  </section>
+
+  <aside class="list-card">
+    <div class="tabs" id="tabs">
+      <button class="tab active" data-tab="0" id="tab0"><span class="tab-no">1</span> 1화→16화 정주행 <span class="tab-cnt">16편</span></button>
+      <button class="tab" data-tab="1" id="tab1"><span class="tab-no">2</span> 레전드 추가 모음 <span class="tab-cnt">16편</span></button>
+    </div>
+    <div class="series-head">
+      <div class="sh-title" id="shTitle"></div>
+      <div class="sh-sub" id="shSub"></div>
+    </div>
+    <div class="playlist" id="playlist"></div>
+  </aside>
+</main>
+
+<footer class="note">
+  <div class="box">
+    <b>수록 기준 · 검증 (2026-12-30(수) 기준)</b>
+    <ul>
+      <li>모든 영상은 <b>tvN DRAMA 공식 채널</b> 클립이며, 제목의 <b>EPn-mm</b> 표기·설명의 <b>“회차 : n회”</b>·tvN DRAMA 공식 재생목록(‘도깨비 정주행하기🍁’·‘N화 몰아보기’) 소속으로 회차를 교차 확인했습니다.</li>
+      <li>YouTube Data API로 32편 전부 <b>공개(public) · 임베드 가능(embeddable) · 지역 제한 없음 · 영상 ID 중복 0건</b>을 확인했습니다. 조회·좋아요 수치는 2026-12-30(수) 조회 값입니다.</li>
+      <li>탭 1에서 상징성·감정선을 위해 그 회차 조회 1위 대신 다른 클립을 대표로 고른 4개 회차(6·10·14·16화)는, 해당 회차 <b>조회 1위 클립을 탭 2에 모두 보강</b>했습니다.</li>
+      <li>1화의 첫 만남·촛불 소환(EP1-09)은 탭 2 ‘김신♥지은탁 설렘·명대사’에, 10화 조회 1위(약 888만, 무협 액션 코미디)는 탭 2 ‘도깨비×저승사자 브로맨스·웃음’에 넣었습니다.</li>
+      <li>안내: 컴퓨터 내 파일(file://)이나 일부 미리보기 화면에서는 유튜브 보안 정책상 재생이 막힐 수 있습니다. 이때는 정식 https:// 주소로 열어 주세요.</li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+const TABS = [{"key": "main", "name": "1화→16화(최종회) 명장면 정주행", "tabLabel": "1화→16화 정주행", "sub": "1화부터 최종회까지, 각 회차에서 가장 사랑받은 공식 클립 1편씩", "count": 16, "total_sec": 2611, "runtime": "43분 31초", "sections": [{"label": null, "items": [{"id": "bYXyquedPNo", "ep": 1, "badge": "1화", "tags": ["명대사"], "claim": "top1", "title": "도깨비의 시작 — '짐승보다 못하면 어떻게 되는 줄 아느냐'", "why": "1화 조회 1위(조회 282만·좋아요 9,495) — 바다 위에서 아이를 던져 버린 상인들을 '분노한 신'이 응징하는 장면. '인간이 짐승만도 못하면 어찌 되는 줄 아느냐'는 명대사와 함께 도깨비의 신적인 힘을 보여줍니다.", "orig": "EP1-04 \"짐승보다 못하면 어떻게 되는 줄 아느냐\" 분노한 신 공유를 만나게 될 것이다👺 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-02", "sec": 214, "dur": "3:34", "views": 2816619, "likes": 9495, "comments": 858, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 1, "ep_desc": 1, "in_playlists": ["몰아보기", "정주행하기"]}, {"id": "9_QWVnPGPGE", "ep": 2, "badge": "2화", "tags": ["브로맨스"], "claim": "top1", "title": "레전드 등장씬 — 공유X이동욱, 납치된 김고은을 구하러 오다", "why": "2화 조회 1위(조회 221만·좋아요 2.3만) — 원제에 '💥레전드 등장씬💥 10년 후에도 회자될 공유X이동욱의 등장!'이 붙은 장면. 납치된 김고은을 구하러 도깨비와 저승사자가 나란히 등장합니다.", "orig": "EP2-10 💥레전드 등장씬💥 10년 후에도 회자될 공유X이동욱의 등장! 납치된 김고은을 구해야 된다 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-03", "sec": 132, "dur": "2:12", "views": 2207668, "likes": 23002, "comments": 1192, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 2, "ep_desc": 2, "in_playlists": ["몰아보기", "정주행하기", "하우스남자들"]}, {"id": "O6q9LsQdeR4", "ep": 3, "badge": "3화", "tags": ["엔딩"], "claim": "top1", "title": "'도깨비 신부'가 김고은이었다?! — 공유에게 진실을 말한 김고은", "why": "3화 조회 1위(조회 453만·좋아요 3.7만) — 공유에게 '도깨비 신부'라는 진실을 털어놓는 김고은. 3화의 마지막 클립(EP3-10)입니다.", "orig": "EP3-10 도깨비 신부가 김고은이었다?!😱 공유에게 진실을 말한 김고은 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-09", "sec": 202, "dur": "3:22", "views": 4528238, "likes": 37230, "comments": 1191, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 3, "ep_desc": 3, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}, {"id": "lnR00txerbY", "ep": 4, "badge": "4화", "tags": ["웃음"], "claim": "top1", "title": "'검 뽑는 얘길 다 해버렸어!!' — 만취 후 끊긴 필름이 돌아온 공유", "why": "4화 조회 1위(조회 184만·좋아요 1.7만) — 맥주 두 캔에 만취한 공유가 '나 걔한테 검 뽑는 얘기 다 해버렸어'라며 끊긴 필름을 더듬는 장면. 검의 비밀이 폭로되는 4화의 웃음 포인트입니다.", "orig": "EP4-07 \"검 뽑는 얘길 다 해버렸어!!\" 만취 후 끊긴 필름이 돌아온 공유😱 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-10", "sec": 152, "dur": "2:32", "views": 1835764, "likes": 16896, "comments": 254, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 4, "ep_desc": 4, "in_playlists": ["몰아보기", "정주행하기", "하우스남자들"]}, {"id": "dNVX0uNs54M", "ep": 5, "badge": "5화", "tags": ["설렘", "명대사"], "claim": "top1", "title": "'네 남친!' — 얼떨결에 남친 선언해 버린 공유", "why": "5화 조회 1위(조회 258만·좋아요 3.0만) — '내 남친이나 내놔라'며 따지는 김고은에게 공유가 '여기 있지 않느냐, 네 남친!'이라고 얼떨결에 남친 선언을 해 버리는 장면입니다.", "orig": "EP5-08 자기 남친 달라고 따지는 김고은에게 남친 선언해버린 공유💗 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-16", "sec": 193, "dur": "3:13", "views": 2582792, "likes": 30302, "comments": 811, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 5, "ep_desc": 5, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}, {"id": "d4GaQ30slGI", "ep": 6, "badge": "6화", "tags": ["명대사", "설렘"], "claim": "top1_elsewhere", "title": "'날이 좋아서, 날이 좋지 않아서, 날이 적당해서' — 공유의 고백", "why": "원제에 '❄명장면❄'이 붙은 6화 대표 명대사(조회 40만·좋아요 4,493) — 첫눈 오는 밤, '너와 함께한 시간 모두 눈부셨다. 날이 좋아서, 날이 좋지 않아서, 날이 적당해서 모든 날이 좋았다'고 고백하며 검을 뽑아 달라는 공유. (6화 최고 조회 클립은 탭 2에 보강)", "orig": "EP6-09 ❄명장면❄ \"날이 좋아서, 날이 좋지 않아서, 날이 적당해서\" 공유의 고백 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-17", "sec": 126, "dur": "2:06", "views": 397475, "likes": 4493, "comments": 152, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 5, "ep_title": 6, "ep_desc": 6, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}, {"id": "_BY8PrOgRC0", "ep": 7, "badge": "7화", "tags": ["웃음"], "claim": "top1", "title": "정해인 등장 — 심기 불편해진 이동욱이 '이름'을 묻는다?!", "why": "7화 조회 1위(조회 369만·좋아요 2.6만) — 김고은의 첫사랑 태희(정해인)가 등장한 뒤 심기가 불편해진 저승사자가 '말이 심한 자'의 이름을 적어 두겠다며 노려보는 장면. '제발 도망쳐'라는 반응이 절로 나옵니다.", "orig": "EP7-14 심기 불편해진 이동욱이 정해인의 이름을 묻는다...?! 제발 도망쳐 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-23", "sec": 148, "dur": "2:28", "views": 3687768, "likes": 25508, "comments": 769, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 7, "ep_desc": 7, "in_playlists": ["몰아보기", "정주행하기", "하우스남자들"]}, {"id": "2-MGICorjFI", "ep": 8, "badge": "8화", "tags": ["눈물"], "claim": "top1", "title": "곧 엄청난 사고가 날 버스 — 김고은이 탄 걸 본 이동욱의 멘붕", "why": "8화 조회 1위(조회 213만·좋아요 1.4만) — 저승사자가 '곧 엄청난 사고가 날 버스'에 김고은이 타고 있는 것을 보고 멘붕에 빠지는 장면. 8화의 긴박한 전개를 상징하는 클립입니다.", "orig": "EP8-12 곧 엄청난 사고가 날 버스에 김고은이 타고 있는 걸 본 이동욱...멘붕상태 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-24", "sec": 145, "dur": "2:25", "views": 2125017, "likes": 14413, "comments": 271, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 8, "ep_desc": 8, "in_playlists": ["몰아보기", "정주행하기"]}, {"id": "cYeg5D0x8oY", "ep": 9, "badge": "9화", "tags": ["웃음"], "claim": "top1", "title": "도깨비와 인간의 기싸움 — 절대 밀리지 않는 인간 유인나", "why": "9화 조회 1위(조회 347만·좋아요 2.8만) — 치킨집 사장 써니(유인나)와 900년 넘게 산 도깨비 공유의 기싸움. 절대 밀리지 않는 인간 써니의 입담이 9화 최고 화제 클립에 올랐습니다.", "orig": "EP09-19 도깨비와 인간의 기싸움ㅎㄷㄷ 절대 밀리지 않는 인간 유인나ㅋㅋㅋ | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-30", "sec": 109, "dur": "1:49", "views": 3470109, "likes": 27768, "comments": 391, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 9, "ep_desc": 9, "in_playlists": ["몰아보기", "정주행하기"]}, {"id": "k_LiaJ3u_Zo", "ep": 10, "badge": "10화", "tags": ["설렘", "명대사"], "claim": "top1_elsewhere", "title": "낭만가득한 포장마차 첫 키스 — '그때 그건 뽀뽀니깐'", "why": "성인이 된 김고은과 포장마차에서 나눈 첫 키스(조회 166만·좋아요 1.8만) — '딱 하나만 더 있으면 완벽한데, 첫 키스요!'라는 김고은의 대사가 설렘을 더합니다. (10화 최고 조회 클립은 탭 2에 보강)", "orig": "EP10-15 공유❤️김고은, 낭만가득한 포장마차 첫 키스 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-31", "sec": 140, "dur": "2:20", "views": 1662989, "likes": 17852, "comments": 916, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 3, "ep_title": 10, "ep_desc": 10, "in_playlists": ["달달짠내", "몰아보기", "정주행하기", "키스신"]}, {"id": "mutJaGB_G64", "ep": 11, "badge": "11화", "tags": ["웃음", "눈물"], "claim": "top1", "title": "도깨비 오라버니의 대환장 허그 — 혼자서만 애틋한 동생과의 재회", "why": "11화 조회 1위(조회 341만·좋아요 1.8만) — 900년 만에 여동생 김선의 환생인 써니를 찾아낸 도깨비가 '선아!' 하며 덥석 안아 버리는 장면. 혼자서만 애틋하고 써니는 겁에 질린 '대환장 허그'로 웃음과 뭉클함을 함께 남깁니다.", "orig": "EP11-01 도깨비 오라버니의 대환장 허그ㅋㅋㅋ 혼자서만 애틋한 동생과의 재회 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-06", "sec": 217, "dur": "3:37", "views": 3410349, "likes": 18375, "comments": 282, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 11, "ep_desc": 11, "in_playlists": ["몰아보기", "정주행하기", "하우스남자들"]}, {"id": "FscTYaKeHsw", "ep": 12, "badge": "12화", "tags": ["눈물", "명대사"], "claim": "top1", "title": "공유X유인나, 900년 만에 눈물의 남매 상봉", "why": "12화 조회 1위(조회 304만·좋아요 1.8만) — 전생의 기억을 되찾은 써니가 오라버니 김신을 알아보고, 900년 만에 눈물로 상봉하는 장면입니다.", "orig": "EP12-08 공유X유인나, 900년 만에 눈물의 남매 상봉😭 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-07", "sec": 162, "dur": "2:42", "views": 3042676, "likes": 18358, "comments": 687, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 12, "ep_desc": 12, "in_playlists": ["몰아보기", "정주행하기"]}, {"id": "Y1hty9DtJSU", "ep": 13, "badge": "13화", "tags": ["엔딩", "눈물"], "claim": "top1", "title": "김고은의 손을 빌려 검을 뽑은 공유 — '결국 파국이다'", "why": "13화 조회 1위(조회 384만·좋아요 2.9만) — 악귀 박중헌에게 빙의된 김고은의 손을 잡고 공유가 스스로 가슴의 검을 뽑아 베는 장면. '결국 파국이다'라는 박중헌의 마지막 대사와 함께 13화는 소멸의 눈물로 막을 내립니다.", "orig": "EP13-09 김고은의 손을 빌려 검을 뽑은 공유, 파국이 박중헌을 없애다! | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-13", "sec": 192, "dur": "3:12", "views": 3838670, "likes": 29455, "comments": 1236, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 13, "ep_desc": 13, "in_playlists": ["몰아보기", "정주행하기", "하우스남자들"]}, {"id": "n3FtrIvDe0A", "ep": 14, "badge": "14화", "tags": ["설렘", "엔딩"], "claim": "top1_elsewhere", "title": "첫눈 오는 날 다시 만난 공유♥김고은 — '을이다'", "why": "9년 만에 첫눈과 함께 김고은의 부름으로 다시 소환된 도깨비(조회 134만·좋아요 1.2만) — 기억을 잃은 김고은 앞에 나타난 공유가 '을이다'라고 답하는 재회 장면입니다. (14화 최고 조회 클립은 탭 2에 보강)", "orig": "EP14-02 첫눈 오는 날 다시 만난 공유❤️김고은, 은탁이의 부름으로 다시 소환된 도깨비 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-20", "sec": 170, "dur": "2:50", "views": 1342766, "likes": 11773, "comments": 465, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 4, "ep_title": 14, "ep_desc": 14, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}, {"id": "n7ZzGpF-PE0", "ep": 15, "badge": "15화", "tags": ["설렘", "눈물"], "claim": "top1", "title": "기억을 되찾고 오열하는 김고은을 찾아온 공유의 재회 키스", "why": "15화 조회 1위(조회 463만·좋아요 4.1만) — 사라진 기억을 되찾고 오열하는 김고은을 찾아온 공유의 재회 키스. 15화에서 가장 많이 본 클립입니다.", "orig": "EP15-05 공유❤️김고은, 기억을 되찾고 오열하는 김고은을 찾아온 공유의 재회 키스💋 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-21", "sec": 171, "dur": "2:51", "views": 4627670, "likes": 40906, "comments": 1275, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 15, "ep_desc": null, "in_playlists": ["달달짠내", "몰아보기", "정주행하기", "키스신"]}, {"id": "rMi_BPG0Hko", "ep": 16, "badge": "최종회", "tags": ["엔딩", "설렘"], "claim": "top1_elsewhere", "title": "단풍국에서 운명처럼 다시 만난 공유♥김고은", "why": "최종회의 마지막 클립(조회 237만·좋아요 2.8만) — '아저씨, 나 누군지 알죠? 내 처음이자 마지막 도깨비 신부'라고 말하는 김고은과 캐나다 단풍국에서 운명처럼 다시 만나는 공유. (16화 최고 조회 클립은 탭 2에 보강)", "orig": "EP16-10 단풍국에서 운명처럼 다시 만난 공유❤️김고은 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-21", "sec": 138, "dur": "2:18", "views": 2372079, "likes": 28183, "comments": 2202, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 3, "ep_title": 16, "ep_desc": 16, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}]}]}, {"key": "legend", "name": "레전드 추가 모음 — 브로맨스·설렘·눈물", "tabLabel": "레전드 추가 모음", "sub": "회차별 조회 1위 보강 + 브로맨스·설렘·써니♥저승·눈물 16편", "count": 16, "total_sec": 2552, "runtime": "42분 32초", "sections": [{"label": "😂 도깨비×저승사자 브로맨스·웃음", "items": [{"id": "-YSX00gHSfc", "ep": 6, "badge": "6화", "tags": ["브로맨스", "웃음"], "claim": "top1", "title": "6화 조회 1위 — 이동욱의 위로가 마음에 들지 않았던 공유", "why": "6화 조회 1위(조회 101만·좋아요 7,177) — 저승사자의 위로가 마음에 들지 않는 도깨비가 어이없어하는 '이상한 집 남자들'의 티키타카. 탭 1에서 6화 명대사 고백(EP6-09)을 택한 자리를 보강합니다.", "orig": "EP6-03 이동욱의 위로가 마음에 들지 않았던 공유ㅋㅋㅋ | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-17", "sec": 148, "dur": "2:28", "views": 1007696, "likes": 7177, "comments": 182, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 6, "ep_desc": 6, "in_playlists": ["몰아보기", "정주행하기", "하우스남자들"]}, {"id": "Vh5W6d7zAmI", "ep": 14, "badge": "14화", "tags": ["브로맨스", "웃음"], "claim": "top1", "title": "14화 조회 1위 — 빈털터리 공유, 이동욱 일하는 곳에 돈 빌리러 간다", "why": "14화 조회 1위(조회 566만·좋아요 2.8만) — 빈털터리가 된 도깨비가 저승사자가 일하는 곳까지 찾아와 돈을 빌리는 장면. 탭 1에서 14화 첫눈 재회(EP14-02)를 택한 자리를 보강합니다.", "orig": "EP14-06 빈털터리라서 이동욱 일하는 곳 찾아와 돈 빌리는 공유ㅋㅋㅋㅋ | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-20", "sec": 170, "dur": "2:50", "views": 5656083, "likes": 27538, "comments": 745, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 14, "ep_desc": 14, "in_playlists": ["몰아보기", "정주행하기", "하우스남자들"]}, {"id": "17jb8VZBG_M", "ep": 5, "badge": "5화", "tags": ["브로맨스", "웃음"], "claim": "top2", "title": "5화 · 스테이크 굽다가 칼싸움 — 약 1000살 공유X저승사자", "why": "5화 조회 2위(조회 257만·좋아요 2.0만) — 스테이크를 굽다가 갑자기 칼싸움으로 번지는 '약 1000살' 공유X저승사자의 환장 케미. 도깨비×저승사자 브로맨스의 대표 장면입니다.", "orig": "EP5-05 스테이크 굽다가 갑자기 칼싸움하는 약 1000살 공유X저승사자 이동욱😵 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-16", "sec": 133, "dur": "2:13", "views": 2565909, "likes": 19969, "comments": 616, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 2, "ep_title": 5, "ep_desc": 5, "in_playlists": ["달달짠내", "몰아보기", "정주행하기", "하우스남자들"]}, {"id": "5RzyLCkLhz8", "ep": 10, "badge": "10화", "tags": ["브로맨스", "웃음"], "claim": "lead1", "title": "공유X이동욱의 '대파 런웨이' — 💥레전드 장면💥", "why": "원제에 '💥레전드 장면💥'이 붙은(조회 36만·좋아요 6,341) — 떡국에 대파가 없다며 두 남자가 마트 통로를 런웨이처럼 걸어가는 장면. 몇 번을 봐도 웃긴다는 대표 브로맨스 클립입니다.", "orig": "EP10-16 💥레전드 장면💥 공유X이동욱의 대파 런웨이 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-31", "sec": 67, "dur": "1:07", "views": 362294, "likes": 6341, "comments": 364, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 10, "ep_title": 10, "ep_desc": 10, "in_playlists": ["몰아보기", "정주행하기", "하우스남자들"]}, {"id": "WMtMtyUNo0w", "ep": 10, "badge": "10화", "tags": ["웃음"], "claim": "top1_allmax", "title": "10화 조회 1위 — '무협드라마 관전잼', 도깨비에게 호되게 당한 깡패들", "why": "10화 조회 1위이자 EP 표기 공식 클립 통틀어 최고 조회(조회 888만·좋아요 3.1만) — 포장마차 데이트 중 마주친 소매치기범 패거리를 '전직 무신' 도깨비가 대걸레 봉 하나로 제압하는 액션 코미디. 탭 1에서 10화 첫 키스(EP10-15)를 택한 자리를 보강합니다.", "orig": "EP10-14 무협드라마 관전잼ㅋㅋㅋ도깨비 공유에게 호되게 당한 깡패들 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-31", "sec": 147, "dur": "2:27", "views": 8883388, "likes": 31453, "comments": 1660, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 10, "ep_desc": 10, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}]}, {"label": "💕 김신♥지은탁 설렘·명대사", "items": [{"id": "iLkW5TIGSW0", "ep": 1, "badge": "1화", "tags": ["명대사", "설렘"], "claim": "lead2", "title": "1화 · 촛불을 불었더니 깜짝 등장 — '도깨비 소환법'의 시작", "why": "조회 59만·좋아요 3,785 — 촛불을 불었더니 깜짝 등장하는 공유. '촛불을 끄면 도깨비가 소환된다'는 이 드라마의 시그니처 규칙을 알게 되는 1화의 만남 장면입니다.", "orig": "EP1-09 촛불을 불었더니 깜짝 등장하는 공유, 드디어 알게 된 소환 방법ㅋㅋㅋ | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-02", "sec": 125, "dur": "2:05", "views": 587543, "likes": 3785, "comments": 95, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 6, "ep_title": 1, "ep_desc": 1, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}, {"id": "cDSE6jzt09c", "ep": 4, "badge": "4화", "tags": ["설렘", "명대사"], "claim": "lead3", "title": "'아찔한 진자운동을 계속하였다' — 마음을 깨달은 공유", "why": "조회 74만·좋아요 1.3만 — '제비꽃같이 조그마한 그 계집애가 지구보다 더 큰 질량으로 나를 끌어당긴다'며 뉴턴의 사과를 읊조리는 공유. 김고은을 향한 첫사랑의 마음을 깨닫는 4화의 설렘 명장면입니다.", "orig": "EP4-10 \"아찔한 진자운동을 계속하였다\" 김고은을 향한 마음을 깨달은 공유🥰 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-10", "sec": 137, "dur": "2:17", "views": 742277, "likes": 12591, "comments": 509, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 5, "ep_title": 4, "ep_desc": 4, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}, {"id": "uHHIZ4I-DNY", "ep": 16, "badge": "최종회", "tags": ["웃음", "설렘"], "claim": "top1", "title": "최종회 조회 1위 — 어린 남자 싫어하는 도깨비, 김고은 회사에 들어오다", "why": "최종회(16화) 조회 1위(조회 289만·좋아요 3.1만) — '어린 남자 싫어하는' 공유가 김고은의 회사에 막무가내로 들어와 자리를 잡는 코믹 커플 모먼트. 탭 1에서 최종회 재회(EP16-10)를 택한 자리를 보강합니다.", "orig": "EP16-02 어린남자 싫어하는 도깨비ㅋㅋㅋ김고은 회사 막무가내로 들어온 공유 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-21", "sec": 90, "dur": "1:30", "views": 2886041, "likes": 31172, "comments": 482, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 1, "ep_title": 16, "ep_desc": 16, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}]}, {"label": "💔 써니♥저승사자 애틋한 서사", "items": [{"id": "D0tWMgVywl4", "ep": 9, "badge": "9화", "tags": ["눈물", "명대사"], "claim": "lead4", "title": "이동욱을 눈물짓게 만든 그림 속 여인의 정체는 유인나", "why": "조회 59만·좋아요 4,108 — 저승사자가 그림 속 여인의 정체가 써니(유인나)임을 알고 눈물을 흘리는 장면. 써니♥저승사자 서사의 시작을 알리는 9화의 클립입니다.", "orig": "EP09-20 ※충격※ 이동욱 눈물 흘리게 만든 그림 속 여인의 정체는 유인나였다 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-30", "sec": 203, "dur": "3:23", "views": 594724, "likes": 4108, "comments": 195, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 5, "ep_title": 9, "ep_desc": 9, "in_playlists": ["고려과거", "몰아보기", "인연_이동욱유인나", "정주행하기"]}, {"id": "FZ9KDkFYT8A", "ep": 12, "badge": "12화", "tags": ["눈물", "명대사"], "claim": "lead5", "title": "'폐하를 사랑하는 여인은 대역죄인의 누이입니다' — 밝혀진 전생", "why": "조회 158만·좋아요 1.3만 — 900년 전 저승사자(왕여)와 써니(김선)의 전생이 밝혀지는 장면. '폐하를 사랑하는 여인은 대역죄인의 누이입니다'라는 문장이 세 사람의 비극을 잇습니다.", "orig": "EP12-07 '폐하를 사랑하는 여인은 대역죄인의 누이입니다' 드디어 밝혀진 그들의 전생 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-07", "sec": 171, "dur": "2:51", "views": 1583798, "likes": 13273, "comments": 717, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 5, "ep_title": 12, "ep_desc": 12, "in_playlists": ["고려과거", "몰아보기", "인연_이동욱유인나", "정주행하기"]}, {"id": "rOlehui2ogg", "ep": 15, "badge": "15화", "tags": ["눈물", "명대사"], "claim": "lead6", "title": "'나의 망각이 나의 평안이라 생각하는 당신에게' — 눈물의 작별 인사", "why": "조회 101만·좋아요 8,577 — '나의 망각이 나의 평안'이라 생각하는 저승사자를 향한 써니의 눈물의 작별 인사. 좋아요 수가 유난히 높은 15화 서브 커플의 명장면입니다.", "orig": "EP15-04 \"나의 망각이 나의 평안이라 생각하는 당신에게\" 이동욱을 향한 눈물의 작별 인사 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-21", "sec": 197, "dur": "3:17", "views": 1011886, "likes": 8577, "comments": 246, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 8, "ep_title": 15, "ep_desc": 15, "in_playlists": ["몰아보기", "인연_이동욱유인나", "정주행하기"]}, {"id": "aPwbkjAhjsM", "ep": 16, "badge": "최종회", "tags": ["설렘", "엔딩"], "claim": "lead7", "title": "최종회 · 이번 생에는 형사X배우로 태어나 연애하는 유인나❤️이동욱", "why": "조회 273만·좋아요 2.9만 — 다음 생에 형사와 배우로 다시 태어난 써니와 저승사자가 연애하는 유쾌한 장면. 두 사람의 서사에 웃으며 마침표를 찍는 최종회 클립입니다.", "orig": "EP16-09 이번 생에는 형사X배우로 태어나 연애하는 유인나❤️이동욱 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-21", "sec": 200, "dur": "3:20", "views": 2733673, "likes": 28541, "comments": 1037, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 2, "ep_title": 16, "ep_desc": 16, "in_playlists": ["몰아보기", "인연_이동욱유인나", "정주행하기"]}]}, {"label": "😭 눈물·이별·재회 레전드", "items": [{"id": "I4wqt6DA6jA", "ep": 13, "badge": "13화", "tags": ["눈물", "엔딩"], "claim": "lead8", "title": "김고은 오열 — 기억에서 지워지는 '무'로 돌아간 공유", "why": "조회 136만·좋아요 1.8만 — 검을 뽑은 공유가 무(無)로 돌아가고, 남은 김고은이 오열하는 장면. 13화 소멸의 눈물을 대표하는 클립입니다.", "orig": "EP13-10 김고은 오열, 기억에서 지워지는 ′무′로 돌아간 공유 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-13", "sec": 250, "dur": "4:10", "views": 1358646, "likes": 17566, "comments": 1551, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 2, "ep_title": 13, "ep_desc": 13, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}, {"id": "XrvJ__MrXyw", "ep": 16, "badge": "최종회", "tags": ["눈물", "명대사"], "claim": "lead9", "title": "공유 오열 — '다음 생엔 오래오래 곁에 있을게요'", "why": "조회 196만·좋아요 2.0만 — 떠나는 김고은이 공유에게 남기는 마지막 약속 '다음 생엔 오래오래 곁에 있을게요'. 공유의 오열이 담긴 최종회의 대표 눈물 클립입니다.", "orig": "EP16-06 공유 오열, 떠나는 김고은의 한마디 \"다음 생엔 오래오래 곁에 있을게요\" | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-21", "sec": 180, "dur": "3:00", "views": 1958746, "likes": 19643, "comments": 718, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 4, "ep_title": 16, "ep_desc": 16, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}, {"id": "fWMXsac8iLQ", "ep": 14, "badge": "14화", "tags": ["눈물", "브로맨스"], "claim": "lead10", "title": "9년 후 다시 만난 공유X이동욱 — '900년이 걸린 눈물의 사죄'", "why": "조회 195만·좋아요 1.2만 — 9년 만에 돌아온 김신에게 저승사자가 900년 전 일을 사죄하며 눈물짓는 장면. 상처를 안고 다시 만난 두 남자의 재회 레전드입니다.", "orig": "EP14-03 9년 후 다시 만나게 된 공유X이동욱, 900년이 걸린 눈물의 사죄 | 도깨비", "channel": "tvN DRAMA", "published": "2017-01-20", "sec": 208, "dur": "3:28", "views": 1951146, "likes": 12407, "comments": 494, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 3, "ep_title": 14, "ep_desc": 14, "in_playlists": ["몰아보기", "정주행하기", "하우스남자들"]}, {"id": "tfbmK2Ap6yI", "ep": 9, "badge": "9화", "tags": ["눈물", "명대사"], "claim": "lead11", "title": "'사랑해요...' — 죽기 직전 김고은이 간절히 외치는 말", "why": "조회 61만·좋아요 5,702 — 죽기 직전, 김고은이 간절히 외치는 '사랑해요...'. 도깨비가 그 외마디를 듣고 달려오는 9화의 눈물 클립입니다.", "orig": "EP09-11 \"사랑해요...\" 김고은이 죽기 직전에 간절히 외치는 말 | 도깨비", "channel": "tvN DRAMA", "published": "2016-12-30", "sec": 126, "dur": "2:06", "views": 607699, "likes": 5702, "comments": 142, "embeddable": true, "privacy": "public", "regionRestriction": null, "caption": "false", "rank": 4, "ep_title": 9, "ep_desc": 9, "in_playlists": ["달달짠내", "몰아보기", "정주행하기"]}]}]}];
+const LISTS = TABS.map(t => t.sections.reduce((acc, s) => acc.concat(s.items), []));
+const SAVE_KEY = "goblin_player_state_v1";
+const TAG_CLASS = {
+  "설렘": "t-seollem", "브로맨스": "t-bromance", "웃음": "t-useum",
+  "명대사": "t-myeongdaesa", "눈물": "t-nunmul", "엔딩": "t-ending"
+};
+
+let activeTab = 0;
+let idxByTab = [0, 0];
+let autoPlayNext = true;
+let currentIdx = 0;
+let player = null;
+let ready = false;
+let skipTimer = null;
+let restoredFromSave = false;
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return;
+    const s = JSON.parse(raw);
+    if (typeof s.tab === "number" && s.tab >= 0 && s.tab < TABS.length) activeTab = s.tab;
+    if (typeof s.auto === "boolean") autoPlayNext = s.auto;
+    if (Array.isArray(s.idxByTab)) {
+      idxByTab = TABS.map((_, i) => (typeof s.idxByTab[i] === "number" ? s.idxByTab[i] : 0));
+    }
+    if (typeof s.idx === "number" && s.idx >= 0) idxByTab[activeTab] = s.idx;
+    restoredFromSave = true;
+  } catch (e) {}
+  if (idxByTab[activeTab] >= LISTS[activeTab].length || idxByTab[activeTab] < 0) idxByTab[activeTab] = 0;
+  currentIdx = idxByTab[activeTab];
+}
+
+function saveState() {
+  try {
+    idxByTab[activeTab] = currentIdx;
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      tab: activeTab, idx: currentIdx, idxByTab: idxByTab, auto: autoPlayNext, savedAt: Date.now()
+    }));
+  } catch (e) {}
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+function fmtViews(n) {
+  if (n >= 100000000) return (n / 100000000).toFixed(1) + "억";
+  if (n >= 10000) return Math.round(n / 10000).toLocaleString("ko-KR") + "만";
+  return n.toLocaleString("ko-KR");
+}
+function fmtLikes(n) {
+  if (n >= 10000) return (n / 10000).toFixed(1) + "만";
+  return n.toLocaleString("ko-KR");
+}
+function setStatus(msg, cls) {
+  const el = document.getElementById("statusBar");
+  el.textContent = msg;
+  el.className = "status-bar" + (cls ? " " + cls : "");
+}
+
+function renderEpStrip() {
+  const box = document.getElementById("epStrip");
+  box.innerHTML = "";
+  const curEp = LISTS[activeTab][currentIdx] ? LISTS[activeTab][currentIdx].ep : 0;
+  for (let ep = 1; ep <= 16; ep++) {
+    const b = document.createElement("button");
+    b.className = "ep-chip" + (ep === 16 ? " finale" : "") + (ep === curEp ? " current" : "");
+    b.type = "button";
+    b.title = (ep === 16 ? "최종회(16화)" : ep + "화") + " 대표 장면으로 바로 가기";
+    const extras = LISTS[1].filter(v => v.ep === ep).length;
+    b.innerHTML = (ep === 16 ? "최종회" : ep + "화") + (extras ? `<span class="plus">+${extras}</span>` : "");
+    b.onclick = () => gotoEpisode(ep);
+    box.appendChild(b);
+  }
+}
+
+function renderTabs() {
+  document.querySelectorAll(".tab").forEach((b, i) => {
+    b.className = "tab" + (i === activeTab ? " active" : "");
+  });
+  const t = TABS[activeTab];
+  document.getElementById("shTitle").textContent = t.name;
+  document.getElementById("shSub").textContent = t.sub + " · " + t.count + "편 · 약 " + t.runtime;
+}
+
+function renderList() {
+  const t = TABS[activeTab];
+  const list = LISTS[activeTab];
+  const box = document.getElementById("playlist");
+  box.innerHTML = "";
+  let gi = 0;
+  t.sections.forEach(sec => {
+    if (sec.label) {
+      const lb = document.createElement("div");
+      lb.className = "sec-label";
+      lb.textContent = sec.label;
+      box.appendChild(lb);
+    }
+    sec.items.forEach(v => {
+      const i = gi++;
+      const row = document.createElement("div");
+      row.className = "item" + (i === currentIdx ? " current" : "");
+      row.setAttribute("data-idx", i);
+      row.setAttribute("data-id", v.id);
+      row.title = v.orig ? "원제: " + v.orig : "";
+      const tagsHtml = (v.tags || []).map(tg => `<span class="tag ${TAG_CLASS[tg] || ""}">${esc(tg)}</span>`).join("");
+      row.innerHTML = `
+        <div class="num">${i + 1}</div>
+        <div class="info">
+          <div class="ibadges"><span class="ep-badge">${esc(v.badge)}</span>${tagsHtml}<span class="idur">${esc(v.dur)}</span></div>
+          <div class="ititle">${esc(v.title)}</div>
+          <div class="iwhy">${esc(v.why)}</div>
+          <div class="imeta">${esc(v.channel)} · 조회 ${fmtViews(v.views)} · 좋아요 ${fmtLikes(v.likes)}</div>
+        </div>`;
+      row.onclick = () => playAt(i);
+      box.appendChild(row);
+      if (i === currentIdx && box.scrollHeight > box.clientHeight + 4) {
+        setTimeout(() => { try { row.scrollIntoView({ block: "nearest", behavior: "smooth" }); } catch (e) {} }, 60);
+      }
+    });
+  });
+  const cur = list[currentIdx];
+  document.getElementById("progressText").textContent =
+    (cur ? cur.badge : "-") + " · " + Math.min(currentIdx + 1, list.length) + " / " + list.length + (activeTab === 1 ? " · 추가 모음" : "");
+  const ba = document.getElementById("btnAuto");
+  ba.className = autoPlayNext ? "active" : "";
+  ba.textContent = "자동 연속 재생: " + (autoPlayNext ? "켜짐" : "꺼짐");
+  renderTabs();
+  renderEpStrip();
+}
+
+function updateNow(v) {
+  if (!v) return;
+  document.getElementById("nowBadge").textContent = v.badge;
+  const tg = v.tags || [];
+  const t1 = document.getElementById("nowTag"), t2 = document.getElementById("nowTag2");
+  t1.hidden = !tg[0]; t2.hidden = !tg[1];
+  t1.textContent = tg[0] || ""; t2.textContent = tg[1] || "";
+  if (tg[0]) { t1.textContent = tg[0]; t1.className = "now-tag " + (TAG_CLASS[tg[0]] || ""); }
+  if (tg[1]) { t2.textContent = tg[1]; t2.className = "now-tag " + (TAG_CLASS[tg[1]] || ""); }
+  document.getElementById("nowPos").textContent = "탭 " + (activeTab + 1) + " · " + (currentIdx + 1) + " / " + LISTS[activeTab].length + "번째";
+  document.getElementById("nowTitle").textContent = v.title;
+  document.getElementById("nowWhy").textContent = v.why || "";
+  document.getElementById("nowMeta").textContent = `${v.channel} · ${v.dur} · 조회 ${fmtViews(v.views)} · 좋아요 ${fmtLikes(v.likes)} · ${v.published} 공개`;
+  document.title = "🕯️ " + v.badge + " " + v.title + " · 도깨비 정주행";
+}
+
+function playAt(idx) {
+  const list = LISTS[activeTab];
+  if (!list.length) return;
+  if (idx < 0) idx = 0;
+  if (idx >= list.length) { onTrackEnd(); return; }
+  clearTimeout(skipTimer);
+  currentIdx = idx;
+  idxByTab[activeTab] = idx;
+  const v = list[currentIdx];
+  updateNow(v);
+  saveState();
+  renderList();
+  if (ready && player && player.loadVideoById) {
+    player.loadVideoById(v.id);
+    setStatus(`▶ 재생 중 — ${v.badge} 「${v.title}」 (${currentIdx + 1}/${list.length}). 끝나면 다음 편으로 자동 이동합니다.`, "ok");
+  }
+}
+
+function switchTab(t, startIdx) {
+  if (t < 0 || t >= TABS.length) return;
+  activeTab = t;
+  const list = LISTS[t];
+  let idx = typeof startIdx === "number" ? startIdx : (idxByTab[t] || 0);
+  if (idx >= list.length || idx < 0) idx = 0;
+  currentIdx = idx;
+  const v = list[currentIdx];
+  if (v) updateNow(v);
+  saveState();
+  renderList();
+  if (ready && player && player.loadVideoById && v) {
+    player.loadVideoById(v.id);
+    setStatus(`탭 ${t + 1} 「${TABS[t].name}」 시작 (${currentIdx + 1}/${list.length}). 끝나면 다음 편으로 자동 이동합니다.`, "ok");
+  }
+}
+
+function gotoEpisode(ep) {
+  const i = LISTS[0].findIndex(v => v.ep === ep);
+  if (i < 0) return;
+  if (activeTab !== 0) { switchTab(0, i); }
+  else { playAt(i); }
+}
+
+function onTrackEnd() {
+  if (autoPlayNext && activeTab < TABS.length - 1) {
+    setStatus("이 탭의 마지막 편까지 봤습니다. 다음 탭 「" + TABS[activeTab + 1].name + "」로 자동으로 넘어갑니다.", "ok");
+    switchTab(activeTab + 1, 0);
+  } else {
+    setStatus("도깨비 1화~최종회 " + (LISTS[0].length + LISTS[1].length) + "편을 모두 감상하셨습니다! 🕯️ ([처음부터] 를 누르면 1화부터 다시 봅니다)", "ok");
+  }
+}
+
+function advance() {
+  const list = LISTS[activeTab];
+  if (currentIdx + 1 < list.length) playAt(currentIdx + 1);
+  else onTrackEnd();
+}
+
+loadState();
+if (activeTab < 0 || activeTab >= TABS.length) activeTab = 0;
+if (currentIdx >= LISTS[activeTab].length) currentIdx = 0;
+if (LISTS[activeTab][currentIdx]) updateNow(LISTS[activeTab][currentIdx]);
+renderList();
+
+const tag = document.createElement("script");
+tag.src = "https://www.youtube.com/iframe_api";
+document.head.appendChild(tag);
+
+window.onYouTubeIframeAPIReady = function () {
+  const v = LISTS[activeTab][currentIdx];
+  player = new YT.Player("player", {
+    videoId: v ? v.id : "",
+    playerVars: { autoplay: 0, playsinline: 1, rel: 0, modestbranding: 1 },
+    events: {
+      onReady: () => {
+        ready = true;
+        if (restoredFromSave && (activeTab !== 0 || currentIdx !== 0)) {
+          setStatus(`이어 보기 저장을 불러왔습니다 — ${v.badge} 「${v.title}」. ▶ 재생을 누르면 이어서 재생됩니다.`, "ok");
+        } else {
+          setStatus("준비 완료 — ▶ 재생을 누르면 1화부터 차례로 자동 재생됩니다.", "ok");
+        }
+      },
+      onStateChange: (e) => {
+        const st = e.data;
+        if (st === YT.PlayerState.PLAYING) {
+          document.getElementById("btnPlay").textContent = "⏸ 일시정지";
+          clearTimeout(skipTimer);
+        }
+        if (st === YT.PlayerState.PAUSED) document.getElementById("btnPlay").textContent = "▶ 재생";
+        if (st === YT.PlayerState.ENDED) {
+          document.getElementById("btnPlay").textContent = "▶ 재생";
+          if (autoPlayNext) advance();
+          else setStatus("이 편이 끝났습니다. [다음 장 ⏭]을 눌러 계속 보세요.");
+        }
+      },
+      onError: (e) => {
+        if (autoPlayNext) {
+          setStatus(`외부 재생이 막힌 영상입니다(오류 ${e.data}). 잠시 후 다음 편으로 자동 이동합니다…`, "err");
+          clearTimeout(skipTimer);
+          skipTimer = setTimeout(advance, 1800);
+        } else {
+          setStatus(`외부 재생이 막힌 영상입니다(오류 ${e.data}). [유튜브에서 열기]를 눌러 주세요.`, "err");
+        }
+      }
+    }
+  });
+};
+
+document.getElementById("btnPlay").onclick = () => {
+  if (!ready || !player) return;
+  try {
+    const st = player.getPlayerState();
+    if (st === YT.PlayerState.PLAYING || st === YT.PlayerState.BUFFERING) {
+      player.pauseVideo();
+    } else {
+      player.playVideo();
+      const v = LISTS[activeTab][currentIdx];
+      setStatus(`▶ 재생 중 — ${v.badge} 「${v.title}」 (${currentIdx + 1}/${LISTS[activeTab].length}). 끝나면 다음 편으로 자동 이동합니다.`, "ok");
+    }
+  } catch (e) {}
+};
+document.getElementById("btnPrev").onclick = () => playAt(currentIdx - 1);
+document.getElementById("btnNext").onclick = () => advance();
+document.getElementById("btnAuto").onclick = () => { autoPlayNext = !autoPlayNext; renderList(); saveState(); };
+document.getElementById("btnYtLink").onclick = () => {
+  const v = LISTS[activeTab][currentIdx];
+  if (v) window.open("https://www.youtube.com/watch?v=" + v.id, "_blank");
+};
+document.getElementById("btnReset").onclick = () => { switchTab(0, 0); };
+document.querySelectorAll(".tab").forEach((b) => {
+  b.onclick = () => switchTab(Number(b.dataset.tab));
+});
+window.addEventListener("beforeunload", saveState);
+</script>
+</body>
+</html>
